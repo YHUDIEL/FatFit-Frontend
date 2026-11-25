@@ -1,0 +1,159 @@
+import React from 'react';
+import { Alert, Pressable, ScrollView, StyleProp, StyleSheet, Text, TextProps, TextStyle, View, ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
+import { colors, fonts, radius } from '@/theme';
+import { Icon, IconName } from './Icon';
+
+type Peso = '400' | '500' | '600' | '700' | '800';
+const FAMILIA: Record<Peso, string> = {
+  '400': fonts.regular,
+  '500': fonts.medium,
+  '600': fonts.semibold,
+  '700': fonts.bold,
+  '800': fonts.extrabold,
+};
+
+type TxtProps = TextProps & { w?: Peso; size?: number; color?: string; lh?: number; style?: StyleProp<TextStyle> };
+
+/** Texto base: Inter 15 blanco. */
+export function Txt({ w = '400', size = 15, color = colors.ink, lh = 1.4, style, ...rest }: TxtProps) {
+  return <Text {...rest} style={[{ fontFamily: FAMILIA[w], fontSize: size, color, lineHeight: Math.round(size * lh) }, style]} />;
+}
+
+export function Titulo({ children, size = 32 }: { children: React.ReactNode; size?: number }) {
+  return (
+    <Txt accessibilityRole="header" w="800" size={size} lh={1.15} style={{ letterSpacing: -size * 0.03 }}>
+      {children}
+    </Txt>
+  );
+}
+
+/** Etiqueta pequeña en mayúsculas para encabezar tarjetas («RUTINA DE HOY»). */
+export function Etiqueta({ children, color = colors.primaryLight }: { children: React.ReactNode; color?: string }) {
+  return (
+    <Txt w="600" size={13} color={color} style={{ letterSpacing: 0.4 }}>
+      {children}
+    </Txt>
+  );
+}
+
+type BotonProps = {
+  label: string;
+  onPress?: () => void;
+  variante?: 'primario' | 'secundario' | 'contorno';
+  alto?: number;
+  disabled?: boolean;
+  style?: StyleProp<ViewStyle>;
+};
+
+export function Boton({ label, onPress, variante = 'primario', alto = 54, disabled, style }: BotonProps) {
+  const fondo = variante === 'primario' ? colors.primary : variante === 'secundario' ? colors.surface : 'transparent';
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.boton,
+        { height: alto, backgroundColor: fondo },
+        variante === 'contorno' && { borderWidth: 1, borderColor: colors.borderStrong },
+        disabled && { opacity: 0.5 },
+        pressed && { opacity: 0.85 },
+        style,
+      ]}
+    >
+      <Txt w="600" size={17}>{label}</Txt>
+    </Pressable>
+  );
+}
+
+/** Botón circular solo con ícono; siempre lleva etiqueta accesible. */
+export function BotonIcono({ icono, label, onPress, fondo = 'transparent', color = colors.ink, size = 44 }: {
+  icono: IconName;
+  label: string;
+  onPress?: () => void;
+  fondo?: string;
+  color?: string;
+  size?: number;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [{ width: size, height: size, borderRadius: size / 2, backgroundColor: fondo, alignItems: 'center', justifyContent: 'center' }, pressed && { opacity: 0.7 }]}
+    >
+      <Icon name={icono} color={color} />
+    </Pressable>
+  );
+}
+
+export function Tarjeta({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+  return <View style={[styles.tarjeta, style]}>{children}</View>;
+}
+
+export function Chip({ label, activo, onPress }: { label: string; activo?: boolean; onPress?: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: !!activo }}
+      onPress={onPress}
+      style={[styles.chip, { backgroundColor: activo ? colors.primary : colors.surface2 }]}
+    >
+      <Txt w={activo ? '600' : '500'} size={14}>{label}</Txt>
+    </Pressable>
+  );
+}
+
+export function Badge({ label, bg, fg }: { label: string; bg: string; fg: string }) {
+  return (
+    <View style={[styles.badge, { backgroundColor: bg }]}>
+      <Txt w="700" size={12} color={fg}>{label}</Txt>
+    </View>
+  );
+}
+
+export function ProBadge() {
+  return <Badge label="PRO" bg={colors.pro} fg={colors.surface} />;
+}
+
+export function BarraProgreso({ valor, color = colors.primaryLight, alto = 6 }: { valor: number; color?: string; alto?: number }) {
+  const pct = Math.max(0, Math.min(1, valor)) * 100;
+  return (
+    <View style={{ height: alto, borderRadius: alto / 2, backgroundColor: colors.surface2 }}>
+      <View style={{ width: `${pct}%`, height: alto, borderRadius: alto / 2, backgroundColor: color }} />
+    </View>
+  );
+}
+
+/** Contenedor de pantalla: respeta el área segura y hace scroll. */
+export function Pantalla({ children, scroll = true, style }: { children: React.ReactNode; scroll?: boolean; style?: StyleProp<ViewStyle> }) {
+  const insets = useSafeAreaInsets();
+  const contenido = [styles.contenido, { paddingTop: insets.top + 16 }, style];
+  if (!scroll) return <View style={[{ flex: 1, backgroundColor: colors.bg }, contenido]}>{children}</View>;
+  return (
+    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={contenido} keyboardShouldPersistTaps="handled">
+      {children}
+    </ScrollView>
+  );
+}
+
+/** Fila superior con botón de regresar. */
+export function Regresar({ label = 'Regresar' }: { label?: string }) {
+  return <BotonIcono icono="atras" label={label} onPress={() => (router.canGoBack() ? router.back() : router.replace('/inicio'))} fondo={colors.surface} />;
+}
+
+/** Para acciones cuya pantalla todavía no existe. */
+export function pendiente(que: string) {
+  Alert.alert(que, 'Esta parte todavía no está construida; queda pendiente.');
+}
+
+const styles = StyleSheet.create({
+  boton: { alignItems: 'center', justifyContent: 'center', borderRadius: radius.md, paddingHorizontal: 20 },
+  tarjeta: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: 18, gap: 14 },
+  chip: { height: 36, paddingHorizontal: 14, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  badge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, alignSelf: 'flex-start' },
+  contenido: { paddingHorizontal: 20, paddingBottom: 32, gap: 16 },
+});
