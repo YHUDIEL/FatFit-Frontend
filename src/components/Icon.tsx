@@ -87,6 +87,13 @@ const ICONS = {
     </>
   ),
   ojoCerrado: <Path d="M3 3l18 18M10.6 5.1A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7c1.8 0 3.4-.5 4.8-1.3M9.9 9.9a3 3 0 0 0 4.2 4.2" />,
+  lapiz: <Path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />,
+  correo: (
+    <>
+      <Rect x="3" y="5" width="18" height="14" rx="2" />
+      <Path d="M3 7l9 6 9-6" />
+    </>
+  ),
   check: <Path d="M5 12l5 5 9-10" />,
   mas: <Path d="M12 5v14M5 12h14" />,
   atras: <Path d="M15 5l-7 7 7 7" />,

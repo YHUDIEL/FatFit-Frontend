@@ -2,31 +2,33 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { colors } from '@/theme';
-import { FECHA_HOY, PESOS_INICIALES, RUTINA_HOY } from '@/data/mock';
+import { fechaHoy } from '@/data/mock';
 import { kcal, useStore } from '@/store';
 import { Icon } from '@/components/Icon';
 import { AnilloCalorias } from '@/components/Graficas';
 import { BarraProgreso, Boton, BotonIcono, Etiqueta, Pantalla, pendiente, Tarjeta, Titulo, Txt } from '@/components/ui';
 
 export default function InicioScreen() {
-  const { usuario, calculo, totales, pesoActual } = useStore();
+  const { perfil, estadisticas, calculo, totales, pesos, pesoActual, rutina: RUTINA_HOY } = useStore();
   const m = calculo.macros;
   const faltaProteina = Math.max(0, Math.round(m.proteina - totales.p));
-  const cambio = Math.round((pesoActual - PESOS_INICIALES[0].kg) * 10) / 10;
+  const cambio = Math.round((pesoActual - (pesos[0]?.kg ?? pesoActual)) * 10) / 10;
+  const nombre = perfil.nombre.trim().split(' ')[0];
 
   return (
     <Pantalla>
       <View style={styles.filaEntre}>
         <View style={{ gap: 2 }}>
-          <Txt size={14} color={colors.mute}>{FECHA_HOY}</Txt>
-          <Titulo>Hola, {usuario.nombre}</Titulo>
+          <Txt size={14} color={colors.mute}>{fechaHoy()}</Txt>
+          <Titulo>{nombre ? `Hola, ${nombre}` : 'Hola'}</Titulo>
         </View>
         <BotonIcono icono="campana" label="Notificaciones" onPress={() => pendiente('Notificaciones')} />
       </View>
 
       {calculo.consultaMedica && (
-        <Tarjeta style={{ backgroundColor: colors.warnSoft }}>
+        <Tarjeta style={{ backgroundColor: colors.warnSoft, gap: 6 }}>
           <Txt w="600">Te recomendamos consultar a un médico antes de empezar.</Txt>
+          <Txt size={14} lh={1.45} color={colors.text2}>Por lo que nos contaste, un profesionista de la salud puede ajustar tu plan de forma segura.</Txt>
         </Tarjeta>
       )}
 
@@ -73,11 +75,13 @@ export default function InicioScreen() {
         <Tarjeta style={styles.mini}>
           <Txt size={13} color={colors.mute}>Peso actual</Txt>
           <Txt w="700" size={20}>{pesoActual} kg</Txt>
-          <Txt size={13} color={cambio <= 0 ? colors.ok : colors.mute}>{cambio <= 0 ? '−' : '+'}{Math.abs(cambio)} kg desde el inicio</Txt>
+          <Txt size={13} color={cambio < 0 ? colors.ok : colors.mute}>
+            {cambio === 0 ? 'Tu punto de partida' : `${cambio < 0 ? '−' : '+'}${Math.abs(cambio)} kg desde el inicio`}
+          </Txt>
         </Tarjeta>
         <Tarjeta style={styles.mini}>
           <Txt size={13} color={colors.mute}>Racha</Txt>
-          <Txt w="700" size={20}>{usuario.rachaDias} días</Txt>
+          <Txt w="700" size={20}>{estadisticas.rachaDias} {estadisticas.rachaDias === 1 ? 'día' : 'días'}</Txt>
           <Txt size={13} color={colors.mute}>registrando comidas</Txt>
         </Tarjeta>
       </View>

@@ -34,12 +34,12 @@ export default function BienvenidaScreen() {
       </View>
 
       <View style={{ gap: 12, marginTop: 'auto' }}>
-        <Boton label="Crear cuenta" onPress={() => router.push('/cuestionario')} />
+        <Boton label="Crear cuenta" onPress={() => router.push('/registro')} />
         <Boton label="Ya tengo cuenta" variante="secundario" onPress={() => router.push('/login')} />
         <Txt size={12} lh={1.5} color={colors.mute2} style={styles.centro}>
           Al continuar aceptas los{' '}
           <Txt size={12} color={colors.primaryLight} onPress={() => pendiente('Términos')} accessibilityRole="link">Términos</Txt> y el{' '}
-          <Txt size={12} color={colors.primaryLight} onPress={() => pendiente('Aviso de privacidad')} accessibilityRole="link">Aviso de privacidad</Txt>.
+          <Txt size={12} color={colors.primaryLight} onPress={() => router.push('/privacidad')} accessibilityRole="link">Aviso de privacidad</Txt>.
           FatFit no sustituye la atención médica.
         </Txt>
       </View>

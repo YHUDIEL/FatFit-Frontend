@@ -1,6 +1,8 @@
 import { Redirect } from 'expo-router';
+import { useStore } from '@/store';
 
 export default function Entrada() {
-  // Sin sesión todavía: siempre empieza en la bienvenida.
-  return <Redirect href="/bienvenida" />;
+  const { sesion, perfilCompleto } = useStore();
+  if (!sesion) return <Redirect href="/bienvenida" />;
+  return <Redirect href={perfilCompleto ? '/inicio' : '/cuestionario'} />;
 }

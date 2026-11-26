@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { colors, fonts } from '@/theme';
-import { PESOS_INICIALES, PLANES } from '@/data/mock';
-import { kcal, useStore } from '@/store';
+import { PLANES } from '@/data/mock';
+import { iniciales, kcal, useStore } from '@/store';
 import { Icon, IconName } from '@/components/Icon';
 import { GraficaPeso } from '@/components/Graficas';
 import { Badge, Boton, BotonIcono, Chip, Pantalla, pendiente, ProBadge, Tarjeta, Titulo, Txt } from '@/components/ui';
@@ -11,11 +11,27 @@ import { Badge, Boton, BotonIcono, Chip, Pantalla, pendiente, ProBadge, Tarjeta,
 const FILTROS = ['Peso', 'Calorías', 'Entrenos'];
 
 export default function PerfilScreen() {
-  const { usuario, calculo, pesos, pesoActual, registrarPeso, plan } = useStore();
+  const { perfil, estadisticas, calculo, pesos, pesoActual, registrarPeso, plan, cerrarSesion } = useStore();
   const [filtro, setFiltro] = useState(0);
   const [capturando, setCapturando] = useState(false);
   const [nuevo, setNuevo] = useState('');
-  const cambio = Math.round((pesoActual - PESOS_INICIALES[0].kg) * 10) / 10;
+  const cambio = Math.round((pesoActual - (pesos[0]?.kg ?? pesoActual)) * 10) / 10;
+
+  /** Sin backend todavía: limpia la sesión local. Con Supabase aquí irá supabase.auth.signOut(). */
+  const salir = () => {
+    const confirmar = () => {
+      cerrarSesion();
+      router.replace('/login');
+    };
+    if (Platform.OS === 'web') {
+      if (window.confirm('¿Quieres cerrar sesión?')) confirmar();
+      return;
+    }
+    Alert.alert('Cerrar sesión', '¿Quieres cerrar sesión?', [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Cerrar sesión', onPress: confirmar },
+    ]);
+  };
   const nombrePlan = PLANES.find((p) => p.id === plan)!.nombre;
 
   const guardar = () => {
@@ -31,15 +47,18 @@ export default function PerfilScreen() {
     <Pantalla>
       <View style={styles.filaEntre}>
         <Titulo>Perfil</Titulo>
-        <BotonIcono icono="ajustes" label="Configuración" onPress={() => pendiente('Configuración')} />
+        <View style={{ flexDirection: 'row' }}>
+          <BotonIcono icono="lapiz" label="Editar perfil" onPress={() => router.push({ pathname: '/cuestionario', params: { modo: 'editar' } })} />
+          <BotonIcono icono="ajustes" label="Configuración" onPress={() => pendiente('Configuración')} />
+        </View>
       </View>
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
         <View style={styles.avatar}>
-          <Txt w="800" size={26} color={colors.primaryPale}>{usuario.nombre[0]}{usuario.apellido[0]}</Txt>
+          <Txt w="800" size={26} color={colors.primaryPale}>{iniciales(perfil.nombre)}</Txt>
         </View>
         <View style={{ flex: 1, gap: 6 }}>
-          <Txt w="700" size={20}>{usuario.nombre} {usuario.apellido}</Txt>
+          <Txt w="700" size={20}>{perfil.nombre || 'Tu perfil'}</Txt>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Badge label={`Plan ${nombrePlan}`} bg={colors.surface2} fg={colors.ink} />
             {plan !== 'pro' && (
@@ -54,18 +73,26 @@ export default function PerfilScreen() {
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Stat etiqueta="IMC" valor={String(calculo.imc)} detalle={calculo.clasificacion} />
         <Stat etiqueta="Meta diaria" valor={kcal(calculo.meta)} detalle="kcal" />
-        <Stat etiqueta="Entrenos" valor={String(usuario.entrenosTotales)} detalle="en total" />
+        <Stat etiqueta="Entrenos" valor={String(estadisticas.entrenosTotales)} detalle="en total" />
       </View>
 
       <Tarjeta style={{ gap: 12, padding: 16 }}>
         <View style={[styles.filaEntre, { alignItems: 'baseline' }]}>
           <Txt w="700" size={16}>
             {pesoActual} kg{' '}
-            <Txt w="500" size={14} color={cambio <= 0 ? colors.ok : colors.mute}>{cambio <= 0 ? '−' : '+'}{Math.abs(cambio)} kg</Txt>
+            {cambio !== 0 && (
+              <Txt w="500" size={14} color={cambio < 0 ? colors.ok : colors.mute}>{cambio < 0 ? '−' : '+'}{Math.abs(cambio)} kg</Txt>
+            )}
           </Txt>
-          <Txt size={13} color={colors.mute}>Últimas {pesos.length} semanas</Txt>
+          <Txt size={13} color={colors.mute}>{pesos.length > 1 ? `${pesos.length} registros` : 'Primer registro'}</Txt>
         </View>
-        {filtro === 0 ? (
+        {filtro === 0 && pesos.length < 2 ? (
+          <View style={{ height: 132, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 }}>
+            <Txt size={14} lh={1.45} color={colors.mute} style={{ textAlign: 'center' }}>
+              Registra tu peso cada semana y aquí verás tu avance.
+            </Txt>
+          </View>
+        ) : filtro === 0 ? (
           <GraficaPeso datos={pesos} />
         ) : (
           <View style={{ height: 132, alignItems: 'center', justifyContent: 'center' }}>
@@ -83,7 +110,7 @@ export default function PerfilScreen() {
         <Acceso icono="regla" label="Medidas" onPress={() => pendiente('Medidas')} />
         <Acceso icono="camara" label="Fotos" onPress={() => pendiente('Fotos de progreso')} />
         <Acceso icono="estetoscopio" label="Profesionista" pro onPress={() => router.push('/planes')} />
-        <Acceso icono="candado" label="Privacidad" onPress={() => pendiente('Privacidad y datos')} />
+        <Acceso icono="candado" label="Privacidad" onPress={() => router.push('/privacidad')} />
       </View>
 
       {capturando ? (
@@ -105,22 +132,9 @@ export default function PerfilScreen() {
         <Boton label="Registrar peso" alto={52} onPress={() => setCapturando(true)} />
       )}
 
-      <Boton label="Cerrar sesión" variante="contorno" alto={52} onPress={cerrarSesion} style={{ marginTop: 8 }} />
+      <Boton label="Cerrar sesión" variante="contorno" alto={52} onPress={salir} style={{ marginTop: 8 }} />
     </Pantalla>
   );
-}
-
-/** Sin backend todavía: solo regresa a la bienvenida. Con Supabase aquí irá supabase.auth.signOut(). */
-function cerrarSesion() {
-  const salir = () => router.replace('/login');
-  if (Platform.OS === 'web') {
-    if (window.confirm('¿Quieres cerrar sesión?')) salir();
-    return;
-  }
-  Alert.alert('Cerrar sesión', '¿Quieres cerrar sesión?', [
-    { text: 'Cancelar', style: 'cancel' },
-    { text: 'Cerrar sesión', onPress: salir },
-  ]);
 }
 
 function Stat({ etiqueta, valor, detalle }: { etiqueta: string; valor: string; detalle: string }) {

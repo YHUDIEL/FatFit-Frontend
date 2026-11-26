@@ -18,17 +18,19 @@ export function AnilloCalorias({ consumidas, meta, size = 124 }: { consumidas: n
     >
       <Svg width={size} height={size} style={{ position: 'absolute' }}>
         <Circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={colors.surface2} strokeWidth={12} />
-        <Circle
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          fill="none"
-          stroke={consumidas > meta ? colors.warn : colors.primary}
-          strokeWidth={12}
-          strokeLinecap="round"
-          strokeDasharray={`${c * pct} ${c}`}
-          transform={`rotate(-90 ${size / 2} ${size / 2})`}
-        />
+        {pct > 0 && (
+          <Circle
+            cx={size / 2}
+            cy={size / 2}
+            r={r}
+            fill="none"
+            stroke={consumidas > meta ? colors.warn : colors.primary}
+            strokeWidth={12}
+            strokeLinecap="round"
+            strokeDasharray={`${c * pct} ${c}`}
+            transform={`rotate(-90 ${size / 2} ${size / 2})`}
+          />
+        )}
       </Svg>
       <Txt w="800" size={26} lh={1.1}>{Math.round(restantes).toLocaleString('es-MX')}</Txt>
       <Txt size={12} color={colors.mute}>kcal restantes</Txt>

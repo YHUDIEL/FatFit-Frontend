@@ -22,7 +22,11 @@ export default function RootLayout() {
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
           <Stack.Screen name="bienvenida" />
           <Stack.Screen name="login" />
+          <Stack.Screen name="registro" />
+          <Stack.Screen name="recuperar" />
+          <Stack.Screen name="privacidad" />
           <Stack.Screen name="cuestionario" />
+          <Stack.Screen name="resultados" />
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="planes" options={{ presentation: 'modal' }} />
         </Stack>

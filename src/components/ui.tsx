@@ -65,6 +65,7 @@ export function Boton({ label, onPress, variante = 'primario', alto = 54, disabl
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
@@ -111,6 +112,7 @@ export function Chip({ label, activo, onPress }: { label: string; activo?: boole
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ selected: !!activo }}
       onPress={onPress}
       style={[styles.chip, { backgroundColor: activo ? colors.primary : colors.surface2 }]}
@@ -179,6 +181,70 @@ export function Campo({ label, error, derecha, style, ...rest }: CampoProps) {
   );
 }
 
+/** Casilla de verificación con texto; el texto puede incluir enlaces. */
+export function Casilla({ marcada, onCambio, children, error, etiqueta }: {
+  marcada: boolean;
+  onCambio: (v: boolean) => void;
+  children: React.ReactNode;
+  error?: boolean;
+  /** Texto para lectores de pantalla cuando el contenido incluye enlaces. */
+  etiqueta?: string;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityLabel={etiqueta}
+      accessibilityState={{ checked: marcada }}
+      onPress={() => onCambio(!marcada)}
+      style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, minHeight: 44, paddingVertical: 4 }}
+    >
+      <View
+        style={[
+          styles.casilla,
+          marcada && { backgroundColor: colors.primary, borderColor: colors.primary },
+          error && !marcada && { borderColor: colors.warn },
+        ]}
+      >
+        {marcada && <Icon name="check" size={16} strokeWidth={3} />}
+      </View>
+      <View style={{ flex: 1 }}>{children}</View>
+    </Pressable>
+  );
+}
+
+/** Opción seleccionable de una lista (radio o múltiple). */
+export function Opcion({ titulo, detalle, activa, multiple, disabled, onPress }: {
+  titulo: string;
+  detalle?: string;
+  activa: boolean;
+  multiple?: boolean;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole={multiple ? 'checkbox' : 'radio'}
+      accessibilityLabel={detalle ? `${titulo}. ${detalle}` : titulo}
+      accessibilityState={{ checked: activa, disabled: !!disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={[styles.opcion, activa && styles.opcionActiva, disabled && { opacity: 0.45 }]}
+    >
+      <View style={{ flex: 1, gap: 2 }}>
+        <Txt w="600" size={16}>{titulo}</Txt>
+        {!!detalle && <Txt size={13} color={colors.mute}>{detalle}</Txt>}
+      </View>
+      {multiple ? (
+        <View style={[styles.casilla, activa && { backgroundColor: colors.primaryLight, borderColor: colors.primaryLight }]}>
+          {activa && <Icon name="check" size={16} color={colors.bg} strokeWidth={3} />}
+        </View>
+      ) : (
+        <View style={[styles.radio, activa && styles.radioActivo]} />
+      )}
+    </Pressable>
+  );
+}
+
 /** Para acciones cuya pantalla todavía no existe. */
 export function pendiente(que: string) {
   Alert.alert(que, 'Esta parte todavía no está construida; queda pendiente.');
@@ -200,5 +266,21 @@ const styles = StyleSheet.create({
     borderColor: colors.surface,
     backgroundColor: colors.surface,
   },
+  casilla: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: '#636366', alignItems: 'center', justifyContent: 'center', marginTop: 1 },
+  opcion: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 64,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: radius.md,
+    borderWidth: 2,
+    borderColor: colors.surface,
+    backgroundColor: colors.surface,
+  },
+  opcionActiva: { backgroundColor: colors.primarySoft, borderColor: colors.primaryLight },
+  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: '#636366' },
+  radioActivo: { borderWidth: 7, borderColor: colors.primaryLight, backgroundColor: colors.ink },
   campoInput: { flex: 1, minWidth: 0, height: 50, color: colors.ink, fontFamily: fonts.regular, fontSize: 16 },
 });

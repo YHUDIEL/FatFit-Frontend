@@ -5,25 +5,111 @@
 import type { IconName } from '@/components/Icon';
 import type { Condicion, NivelActividad, Objetivo, Sexo } from '@/logic/calculos';
 
+export type { Condicion, NivelActividad, Objetivo, Sexo };
 export type PlanId = 'basico' | 'fatiMax' | 'pro';
 export type LugarId = 'casa' | 'casaEquipo' | 'gimnasio' | 'parque';
 export type TiempoComida = 'desayuno' | 'comida' | 'cena' | 'colacion';
 
-export const USUARIO = {
-  nombre: 'Ana',
-  apellido: 'Rodríguez',
-  edad: 34,
-  sexo: 'mujer' as Sexo,
-  alturaCm: 165,
-  nivelActividad: 'ligero' as NivelActividad,
-  objetivo: 'bajar' as Objetivo,
-  condiciones: ['rodilla'] as Condicion[],
-  lugar: 'casa' as LugarId,
-  minutos: 30,
-  plan: 'basico' as PlanId,
-  rachaDias: 12,
-  entrenosTotales: 14,
+/** Versión vigente del aviso de privacidad (req_Dom_30). */
+export const VERSION_AVISO = '2026-11';
+
+/** Lo que captura el perfil inicial (req_fun_08 a req_fun_11). Los null aún no se contestan. */
+export type Perfil = {
+  nombre: string;
+  edad: number | null;
+  sexo: Sexo | null;
+  alturaCm: number | null;
+  /** Peso con el que se registró; los siguientes pesos van en el historial. */
+  pesoInicialKg: number | null;
+  nivelActividad: NivelActividad | null;
+  lugar: LugarId;
+  minutos: number;
+  condiciones: Condicion[];
+  condicionOtra: string;
+  objetivo: Objetivo | null;
+  alimentos: string[];
+  alimentoOtro: string;
 };
+
+export const PERFIL_VACIO: Perfil = {
+  nombre: '',
+  edad: null,
+  sexo: null,
+  alturaCm: null,
+  pesoInicialKg: null,
+  nivelActividad: null,
+  lugar: 'casa',
+  minutos: 30,
+  condiciones: [],
+  condicionOtra: '',
+  objetivo: null,
+  alimentos: [],
+  alimentoOtro: '',
+};
+
+/** Usuaria de ejemplo con la que entra el login mientras no haya backend. */
+export const PERFIL_DEMO: Perfil = {
+  nombre: 'Ana Rodríguez',
+  edad: 34,
+  sexo: 'mujer',
+  alturaCm: 165,
+  pesoInicialKg: 82,
+  nivelActividad: 'ligero',
+  lugar: 'casa',
+  minutos: 30,
+  condiciones: ['rodilla'],
+  condicionOtra: '',
+  objetivo: 'bajar',
+  alimentos: ['Tortillas', 'Refresco', 'Pollo', 'Frijoles'],
+  alimentoOtro: '',
+};
+
+export const ESTADISTICAS_DEMO = { rachaDias: 12, entrenosTotales: 14 };
+
+export const SEXOS: { id: Sexo; titulo: string }[] = [
+  { id: 'mujer', titulo: 'Mujer' },
+  { id: 'hombre', titulo: 'Hombre' },
+];
+
+export const NIVELES: { id: NivelActividad; titulo: string; detalle: string }[] = [
+  { id: 'sedentario', titulo: 'Sedentario', detalle: 'Casi todo el día sentado, sin ejercicio' },
+  { id: 'ligero', titulo: 'Ligero', detalle: 'Caminas un poco o haces ejercicio 1 a 3 días' },
+  { id: 'moderado', titulo: 'Moderado', detalle: 'Ejercicio 3 a 5 días por semana' },
+  { id: 'activo', titulo: 'Activo', detalle: 'Ejercicio intenso 6 o 7 días' },
+  { id: 'muyActivo', titulo: 'Muy activo', detalle: 'Trabajo físico o entrenas dos veces al día' },
+];
+
+export const CONDICIONES: { id: Condicion; titulo: string; soloMujer?: boolean }[] = [
+  { id: 'rodilla', titulo: 'Lesión o dolor de rodilla' },
+  { id: 'lumbar', titulo: 'Dolor de espalda baja' },
+  { id: 'hipertension', titulo: 'Presión alta' },
+  { id: 'diabetes', titulo: 'Diabetes' },
+  { id: 'cardiopatia', titulo: 'Problema del corazón' },
+  { id: 'embarazo', titulo: 'Embarazo', soloMujer: true },
+];
+
+export const OBJETIVOS: { id: Objetivo; titulo: string; detalle: string }[] = [
+  { id: 'bajar', titulo: 'Bajar de peso', detalle: 'Con un déficit calórico seguro' },
+  { id: 'mantener', titulo: 'Mantener mi peso', detalle: 'Comer y moverme mejor sin cambiar mi peso' },
+  { id: 'ganar', titulo: 'Ganar masa muscular', detalle: 'Con un pequeño superávit y fuerza' },
+];
+
+export const ALIMENTOS_COMUNES = [
+  'Tortillas',
+  'Pan dulce',
+  'Refresco',
+  'Arroz',
+  'Frijoles',
+  'Pollo',
+  'Huevo',
+  'Carne roja',
+  'Lácteos',
+  'Frutas',
+  'Verduras',
+  'Antojitos',
+  'Comida rápida',
+  'Café con azúcar',
+];
 
 export const LUGARES: { id: LugarId; titulo: string; detalle: string }[] = [
   { id: 'casa', titulo: 'En casa, sin equipo', detalle: 'Solo con tu peso corporal' },
@@ -155,4 +241,8 @@ export const PLANES: {
   },
 ];
 
-export const FECHA_HOY = 'Martes 24 de noviembre';
+/** Fecha de hoy en español, por ejemplo «Martes 24 de noviembre». */
+export const fechaHoy = () => {
+  const t = new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};

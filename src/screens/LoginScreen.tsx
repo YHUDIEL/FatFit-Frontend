@@ -3,13 +3,15 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { colors } from '@/theme';
 import { Simbolo } from '@/components/Logo';
-import { Boton, BotonIcono, Campo, Pantalla, pendiente, Regresar, Titulo, Txt } from '@/components/ui';
+import { useStore } from '@/store';
+import { Boton, BotonIcono, Campo, Pantalla, Regresar, Titulo, Txt } from '@/components/ui';
 
 const CORREO_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type Errores = { correo?: string; contrasena?: string };
 
 export default function LoginScreen() {
+  const { iniciarSesion: entrar } = useStore();
   const [correo, setCorreo] = useState('');
   const [contrasena, setContrasena] = useState('');
   const [verContrasena, setVerContrasena] = useState(false);
@@ -20,8 +22,12 @@ export default function LoginScreen() {
     if (!CORREO_VALIDO.test(correo.trim())) e.correo = 'Escribe un correo válido.';
     if (contrasena.length < 8) e.contrasena = 'La contraseña tiene al menos 8 caracteres.';
     setErrores(e);
-    // Sin backend todavía: cualquier dato válido entra. Con Supabase aquí irá supabase.auth.signInWithPassword().
-    if (!e.correo && !e.contrasena) router.replace('/inicio');
+    // Sin backend todavía: cualquier dato válido entra con la usuaria de ejemplo.
+    // Con Supabase aquí irá supabase.auth.signInWithPassword().
+    if (!e.correo && !e.contrasena) {
+      entrar(correo.trim());
+      router.replace('/inicio');
+    }
   };
 
   return (
@@ -70,7 +76,7 @@ export default function LoginScreen() {
             />
           }
         />
-        <Pressable accessibilityRole="link" onPress={() => pendiente('Recuperar contraseña')} style={styles.olvide}>
+        <Pressable accessibilityRole="link" onPress={() => router.push('/recuperar')} style={styles.olvide}>
           <Txt w="600" size={14} color={colors.primaryLight}>¿Olvidaste tu contraseña?</Txt>
         </Pressable>
       </View>
@@ -79,7 +85,7 @@ export default function LoginScreen() {
         <Boton label="Iniciar sesión" onPress={iniciarSesion} />
         <View style={styles.fila}>
           <Txt size={14} color={colors.mute}>¿No tienes cuenta?</Txt>
-          <Pressable accessibilityRole="link" onPress={() => router.replace('/cuestionario')} style={styles.enlace}>
+          <Pressable accessibilityRole="link" onPress={() => router.replace('/registro')} style={styles.enlace}>
             <Txt w="600" size={14} color={colors.primaryLight}>Crear cuenta</Txt>
           </Pressable>
         </View>

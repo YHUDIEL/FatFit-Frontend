@@ -1,13 +1,13 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { colors } from '@/theme';
-import { EstadoDia, RUTINA_HOY, SEMANA } from '@/data/mock';
+import { EstadoDia, SEMANA } from '@/data/mock';
 import { useStore } from '@/store';
 import { Icon } from '@/components/Icon';
 import { Boton, Pantalla, pendiente, Tarjeta, Titulo, Txt } from '@/components/ui';
 
 export default function EntrenarScreen() {
-  const { completados, toggleEjercicio } = useStore();
+  const { completados, toggleEjercicio, rutina: RUTINA_HOY } = useStore();
   const hechos = SEMANA.filter((d) => d.estado === 'hecho').length;
   const terminados = completados.length === RUTINA_HOY.ejercicios.length;
 

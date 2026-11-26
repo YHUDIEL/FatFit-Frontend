@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { colors, fonts } from '@/theme';
-import { ANALISIS_AYER, TIEMPOS } from '@/data/mock';
+import { TIEMPOS } from '@/data/mock';
 import { kcal, useStore } from '@/store';
 import { Icon } from '@/components/Icon';
 import { BotonIcono, Pantalla, pendiente, Tarjeta, Titulo, Txt } from '@/components/ui';
@@ -17,9 +17,9 @@ const DIAS = [
 ];
 
 export default function ComidaScreen() {
-  const { calculo, comidas, totales } = useStore();
+  const { calculo, comidas, totales, analisisAyer: ANALISIS_AYER } = useStore();
   const [busqueda, setBusqueda] = useState('');
-  const excesoAyer = ANALISIS_AYER.consumido - calculo.meta;
+  const excesoAyer = ANALISIS_AYER ? ANALISIS_AYER.consumido - calculo.meta : 0;
 
   return (
     <Pantalla style={{ gap: 14 }}>
@@ -57,7 +57,7 @@ export default function ComidaScreen() {
         <BotonIcono icono="codigo" label="Escanear código de barras" fondo={colors.surface} size={48} onPress={() => pendiente('Escáner de código de barras')} />
       </View>
 
-      {excesoAyer > 0 && (
+      {ANALISIS_AYER && excesoAyer > 0 && (
         <Tarjeta style={{ gap: 10, borderWidth: 1, borderColor: colors.warnSoft }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Icon name="grafica" size={18} color={colors.warn} />
