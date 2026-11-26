@@ -17,7 +17,7 @@ npm run web      # navegador
 npm start        # QR para Expo Go
 ```
 
-Guía completa (VS Code, terminal, celular, GitHub y problemas comunes): **[COMO_CORRER.md](COMO_CORRER.md)**.
+
 
 ## Estado
 
