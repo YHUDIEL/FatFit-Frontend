@@ -1,5 +1,18 @@
 import React from 'react';
-import { Alert, Pressable, ScrollView, StyleProp, StyleSheet, Text, TextProps, TextStyle, View, ViewStyle } from 'react-native';
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleProp,
+  StyleSheet,
+  Text,
+  TextInput,
+  TextInputProps,
+  TextProps,
+  TextStyle,
+  View,
+  ViewStyle,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { colors, fonts, radius } from '@/theme';
@@ -145,6 +158,27 @@ export function Regresar({ label = 'Regresar' }: { label?: string }) {
   return <BotonIcono icono="atras" label={label} onPress={() => (router.canGoBack() ? router.back() : router.replace('/inicio'))} fondo={colors.surface} />;
 }
 
+type CampoProps = TextInputProps & { label: string; error?: string; derecha?: React.ReactNode };
+
+/** Campo de formulario con etiqueta visible, mensaje de error y un adorno opcional a la derecha. */
+export function Campo({ label, error, derecha, style, ...rest }: CampoProps) {
+  return (
+    <View style={{ gap: 6 }}>
+      <Txt w="600" size={14} color={colors.text2}>{label}</Txt>
+      <View style={[styles.campo, !!error && { borderColor: colors.warn }]}>
+        <TextInput
+          accessibilityLabel={label}
+          placeholderTextColor={colors.mute2}
+          style={[styles.campoInput, style]}
+          {...rest}
+        />
+        {derecha}
+      </View>
+      {!!error && <Txt size={13} color={colors.warn}>{error}</Txt>}
+    </View>
+  );
+}
+
 /** Para acciones cuya pantalla todavía no existe. */
 export function pendiente(que: string) {
   Alert.alert(que, 'Esta parte todavía no está construida; queda pendiente.');
@@ -156,4 +190,15 @@ const styles = StyleSheet.create({
   chip: { height: 36, paddingHorizontal: 14, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   badge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, alignSelf: 'flex-start' },
   contenido: { paddingHorizontal: 20, paddingBottom: 32, gap: 16 },
+  campo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 52,
+    paddingHorizontal: 16,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.surface,
+    backgroundColor: colors.surface,
+  },
+  campoInput: { flex: 1, minWidth: 0, height: 50, color: colors.ink, fontFamily: fonts.regular, fontSize: 16 },
 });

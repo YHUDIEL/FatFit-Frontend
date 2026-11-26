@@ -112,7 +112,7 @@ export default function PerfilScreen() {
 
 /** Sin backend todavía: solo regresa a la bienvenida. Con Supabase aquí irá supabase.auth.signOut(). */
 function cerrarSesion() {
-  const salir = () => router.replace('/bienvenida');
+  const salir = () => router.replace('/login');
   if (Platform.OS === 'web') {
     if (window.confirm('¿Quieres cerrar sesión?')) salir();
     return;

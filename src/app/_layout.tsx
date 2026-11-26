@@ -21,6 +21,7 @@ export default function RootLayout() {
         <StatusBar style="light" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
           <Stack.Screen name="bienvenida" />
+          <Stack.Screen name="login" />
           <Stack.Screen name="cuestionario" />
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="planes" options={{ presentation: 'modal' }} />
