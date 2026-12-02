@@ -38,7 +38,7 @@ export default function RecuperarScreen() {
 
   if (enviado) {
     return (
-      <Pantalla style={{ gap: 24, flexGrow: 1 }}>
+      <Pantalla tarjeta style={{ gap: 24, flexGrow: 1 }}>
         <Regresar label="Regresar a iniciar sesión" />
         <View style={{ alignItems: 'center', gap: 16, marginTop: 40 }}>
           <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
@@ -55,7 +55,7 @@ export default function RecuperarScreen() {
   }
 
   return (
-    <Pantalla style={{ gap: 24, flexGrow: 1 }}>
+    <Pantalla tarjeta style={{ gap: 24, flexGrow: 1 }}>
       <Regresar label="Regresar a iniciar sesión" />
       <View style={{ gap: 6 }}>
         <Titulo size={28}>¿Olvidaste tu contraseña?</Titulo>

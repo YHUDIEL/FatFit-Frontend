@@ -14,7 +14,7 @@ const BENEFICIOS: { icono: IconName; texto: string }[] = [
 
 export default function BienvenidaScreen() {
   return (
-    <Pantalla style={{ gap: 36, paddingTop: 80, flexGrow: 1 }}>
+    <Pantalla tarjeta style={{ gap: 36, paddingTop: 80, flexGrow: 1 }}>
       <Logo />
 
       <View style={{ gap: 10 }}>

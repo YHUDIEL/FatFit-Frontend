@@ -121,3 +121,108 @@ export type Plan = {
 };
 
 export type Suscripcion = { plan: Plan; desde: string | null; cuota: Cuota };
+
+// ---------- administración (solo rol admin) ----------
+
+export type UsuarioAdmin = Usuario & { creadoEn: string };
+
+export type ConfigItem = { clave: string; valor: unknown; descripcion: string; actualizadoEn: string };
+
+export type Metricas = {
+  periodo: string;
+  consumoIa: { usuariosConUso: number; peticiones: number };
+  suscripcionesActivas: { plan: PlanId; suscripciones: number }[];
+};
+
+export type EjercicioCatalogo = {
+  id: string;
+  nombre: string;
+  tipo: string;
+  grupoMuscular: string;
+  nivel: number;
+  equipo: string;
+  impacto: string;
+  alAireLibre: boolean;
+  contraindicaciones: Condicion[];
+  minutos: number;
+  dosis: string;
+  icono: string;
+  activo: boolean;
+};
+
+export type AlimentoCatalogo = {
+  id: string;
+  nombre: string;
+  marca: string | null;
+  categoria: string;
+  porcion: string;
+  kcal: number;
+  p: number;
+  c: number;
+  g: number;
+  codigoBarras: string | null;
+  origen: string;
+  sustitutoId: string | null;
+  activo: boolean;
+};
+
+export type NuevoAlimento = { nombre: string; categoria: string; porcion: string; kcal: number; p: number; c: number; g: number };
+
+// ---------- profesionistas (contrato en docs/backend-profesionista.md) ----------
+
+export type Especialidad = 'medico' | 'nutriologo' | 'fisioterapeuta' | 'entrenador';
+export type EstadoVerificacion = 'pendiente' | 'aprobado' | 'rechazado';
+
+export type DocumentoVerificacion = { id: string; tipo: 'cedula' | 'certificacion'; nombreArchivo: string; subidoEn: string };
+
+export type PerfilProfesionista = {
+  especialidad: Especialidad | null;
+  cedula: string;
+  descripcion: string;
+  estado: EstadoVerificacion;
+  motivoRechazo: string | null;
+  documentos: DocumentoVerificacion[];
+};
+
+export type Permisos = { mediciones: boolean; comidas: boolean; rutinas: boolean; fotos: boolean };
+
+export type EstadoSeguimiento = 'al_dia' | 'requiere_atencion' | 'sin_actividad';
+
+/** Fila de la lista «Mis usuarios» (mockup P1). */
+export type UsuarioAsignado = {
+  asignacionId: string;
+  usuarioId: string;
+  nombre: string;
+  objetivo: Objetivo | null;
+  /** Cambio desde la primera medición; null si no hay mediciones o no se autorizaron. */
+  cambioPesoKg: number | null;
+  /** Porcentaje de sesiones de los últimos 7 días que completó (0 a 100). */
+  adherencia7dias: number;
+  ultimaActividad: string | null;
+  permisos: Permisos;
+  estado: EstadoSeguimiento;
+  mensajesSinLeer: number;
+};
+
+export type Firma = { nombre: string; especialidad: Especialidad; cedula: string };
+
+export type RecomendacionProfesionista = {
+  id: string;
+  tema: 'alimentacion' | 'ejercicio' | 'habitos';
+  texto: string;
+  firma: Firma;
+  creadoEn: string;
+};
+
+/** Detalle de un usuario asignado (mockup P2). Solo trae lo que el usuario autorizó. */
+export type DetalleAsignado = {
+  usuario: { id: string; nombre: string; edad: number | null; objetivo: Objetivo | null; proDesde: string };
+  permisos: Permisos;
+  mediciones?: { fecha: string; pesoKg: number }[];
+  calculo?: { meta: number; minimoSeguro: number; imc: number; clasificacion: string };
+  comidas7dias?: { promedioKcal: number; diasConExceso: number; mayorAporte: string | null };
+  rutina?: { nombre: string; sesionesCompletadas: number; sesionesProgramadas: number; ejercicios: string[] };
+  recomendaciones: RecomendacionProfesionista[];
+};
+
+export type MensajeSeguimiento = { id: string; de: 'usuario' | 'profesionista'; texto: string; leido: boolean; creadoEn: string };

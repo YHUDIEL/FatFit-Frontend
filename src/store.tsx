@@ -51,7 +51,7 @@ type Estado = {
   recargar: () => Promise<void>;
 
   iniciarSesion: (correo: string, contrasena: string) => Promise<void>;
-  registrar: (nombre: string, correo: string, contrasena: string) => Promise<void>;
+  registrar: (nombre: string, correo: string, contrasena: string, rol?: 'usuario' | 'profesionista') => Promise<void>;
   recuperar: (correo: string) => Promise<void>;
   cerrarSesion: () => Promise<void>;
 
@@ -171,7 +171,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (await cargarTokens()) {
           const yo = await auth.yo();
           setUsuario(yo);
-          await cargarTodo();
+          // Admin y profesionista no tienen perfil de salud: su panel carga sus propios datos.
+          if (yo.rol === 'usuario') await cargarTodo();
         }
       } catch {
         await fijarTokens(null);
@@ -186,7 +187,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     async (s: Sesion) => {
       await fijarTokens({ tokenAcceso: s.tokenAcceso, tokenRefresco: s.tokenRefresco });
       setUsuario(s.usuario);
-      await cargarTodo();
+      if (s.usuario.rol === 'usuario') await cargarTodo();
     },
     [cargarTodo],
   );
@@ -194,7 +195,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const iniciarSesion = useCallback(async (correo: string, contrasena: string) => entrar(await auth.login(correo, contrasena)), [entrar]);
 
   const registrar = useCallback(
-    async (nombre: string, correo: string, contrasena: string) => entrar(await auth.registro({ nombre, correo, contrasena })),
+    async (nombre: string, correo: string, contrasena: string, rol: 'usuario' | 'profesionista' = 'usuario') =>
+      entrar(await auth.registro({ nombre, correo, contrasena, rol })),
     [entrar],
   );
 

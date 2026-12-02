@@ -1,5 +1,12 @@
 import { peticion } from './cliente';
 import type {
+  AlimentoCatalogo,
+  ConfigItem,
+  EjercicioCatalogo,
+  Metricas,
+  NuevoAlimento,
+  Rol,
+  UsuarioAdmin,
   Analisis,
   Calculo,
   ComidasDia,
@@ -20,7 +27,8 @@ import type {
 
 /** Microservicio de autenticación (/api/auth). */
 export const auth = {
-  registro: (datos: { nombre: string; correo: string; contrasena: string }) =>
+  /** Los profesionistas se registran con rol «profesionista» y quedan pendientes de verificación. */
+  registro: (datos: { nombre: string; correo: string; contrasena: string; rol?: 'usuario' | 'profesionista' }) =>
     peticion<Sesion>('/auth/registro', { metodo: 'POST', publico: true, cuerpo: { ...datos, aceptaTerminos: true, aceptaDatosSalud: true } }),
   login: (correo: string, contrasena: string) => peticion<Sesion>('/auth/login', { metodo: 'POST', publico: true, cuerpo: { correo, contrasena } }),
   logout: () => peticion<void>('/auth/logout', { metodo: 'POST' }),
@@ -60,4 +68,35 @@ export const fati = {
   planes: () => peticion<Plan[]>('/fati/planes', { publico: true }),
   suscripcion: () => peticion<Suscripcion>('/fati/suscripcion'),
   cambiarPlan: (planId: PlanId) => peticion<{ cuota: Cuota }>('/fati/suscripcion', { metodo: 'POST', cuerpo: { planId } }),
+};
+
+const consulta = (params: Record<string, string | undefined>) => {
+  const q = Object.entries(params)
+    .filter(([, v]) => v)
+    .map(([k, v]) => `${k}=${encodeURIComponent(v!)}`)
+    .join('&');
+  return q ? `?${q}` : '';
+};
+
+/** Panel de administración. El backend solo responde si el token es de un admin. */
+export const admin = {
+  usuarios: (buscar?: string, rol?: Rol) => peticion<UsuarioAdmin[]>(`/auth/usuarios${consulta({ buscar, rol })}`),
+  actualizarUsuario: (id: string, cambios: { activo?: boolean; rol?: Rol }) =>
+    peticion<UsuarioAdmin>(`/auth/usuarios/${id}`, { metodo: 'PATCH', cuerpo: cambios }),
+
+  metricas: () => peticion<Metricas>('/fati/metricas'),
+  configuracion: () => peticion<ConfigItem[]>('/fati/configuracion'),
+  guardarConfiguracion: (clave: string, valor: unknown) =>
+    peticion<ConfigItem>(`/fati/configuracion/${encodeURIComponent(clave)}`, { metodo: 'PUT', cuerpo: { valor } }),
+  actualizarPlan: (id: PlanId, cambios: { cuotaFati?: number; precioMensual?: number | null; resumen?: string; beneficios?: string[] }) =>
+    peticion<Plan>(`/fati/planes/${id}`, { metodo: 'PATCH', cuerpo: cambios }),
+
+  ejercicios: () => peticion<EjercicioCatalogo[]>('/entrenamiento/ejercicios'),
+  actualizarEjercicio: (id: string, cambios: { activo?: boolean }) =>
+    peticion<EjercicioCatalogo>(`/entrenamiento/ejercicios/${id}`, { metodo: 'PATCH', cuerpo: cambios }),
+
+  alimentos: (buscar?: string) => peticion<AlimentoCatalogo[]>(`/nutricion/alimentos${consulta({ buscar, limite: '100' })}`),
+  actualizarAlimento: (id: string, cambios: { activo?: boolean }) =>
+    peticion<AlimentoCatalogo>(`/nutricion/alimentos/${id}`, { metodo: 'PATCH', cuerpo: cambios }),
+  crearAlimento: (datos: NuevoAlimento) => peticion<AlimentoCatalogo>('/nutricion/alimentos', { metodo: 'POST', cuerpo: datos }),
 };

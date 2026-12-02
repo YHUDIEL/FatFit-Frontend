@@ -44,5 +44,7 @@ src/
 | Registro con consentimiento, login, recuperar contraseña, cerrar sesión | Conectado al backend |
 | Cuestionario, resultados, Inicio, Comida, Entrenar, Fati, Perfil, Planes | Conectado al backend |
 | Buscar y agregar alimentos, escáner de código de barras | Pendiente |
-| Paneles del profesionista y del administrador | Rutas creadas, pantallas pendientes |
+| Panel del administrador (`/admin`, solo PC y rol admin): resumen, usuarios, planes, configuración y catálogos | Conectado al backend |
+| Verificación de profesionistas | Lista de profesionistas; aprobar o rechazar espera al backend |
+| Panel del profesionista (`/profesionista`, solo PC): mis usuarios, detalle, recomendaciones, mensajes y perfil profesional; registro en `/registro-profesionista` | Hecho; usa datos de ejemplo hasta que exista `/api/profesionistas` en el backend |
 | Pagos reales y notificaciones | Pendiente |

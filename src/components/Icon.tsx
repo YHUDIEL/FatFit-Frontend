@@ -88,6 +88,14 @@ const ICONS = {
   ),
   ojoCerrado: <Path d="M3 3l18 18M10.6 5.1A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7c1.8 0 3.4-.5 4.8-1.3M9.9 9.9a3 3 0 0 0 4.2 4.2" />,
   lapiz: <Path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />,
+  tarjeta: (
+    <>
+      <Rect x="3" y="6" width="18" height="13" rx="2" />
+      <Path d="M3 10h18M7 15h4" />
+    </>
+  ),
+  libro: <Path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 21V5M8 7h7M8 11h5" />,
+  salir: <Path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10" />,
   correo: (
     <>
       <Rect x="3" y="5" width="18" height="14" rx="2" />

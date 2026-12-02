@@ -50,10 +50,13 @@ type Opciones = { metodo?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'; cuerpo?:
 
 async function llamar(ruta: string, { metodo = 'GET', cuerpo, publico }: Opciones): Promise<Response> {
   const cabeceras: Record<string, string> = { Accept: 'application/json' };
-  if (cuerpo !== undefined) cabeceras['Content-Type'] = 'application/json';
+  // Con FormData (archivos) el navegador pone el Content-Type con su separador.
+  const esArchivo = typeof FormData !== 'undefined' && cuerpo instanceof FormData;
+  if (cuerpo !== undefined && !esArchivo) cabeceras['Content-Type'] = 'application/json';
   if (!publico && tokens) cabeceras.Authorization = `Bearer ${tokens.tokenAcceso}`;
+  const body = cuerpo === undefined ? undefined : esArchivo ? (cuerpo as FormData) : JSON.stringify(cuerpo);
   try {
-    return await fetch(`${API_URL}${ruta}`, { method: metodo, headers: cabeceras, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo) });
+    return await fetch(`${API_URL}${ruta}`, { method: metodo, headers: cabeceras, body });
   } catch {
     throw new ErrorApi('No hay conexión con el servidor. Revisa que el backend esté corriendo.', 0);
   }

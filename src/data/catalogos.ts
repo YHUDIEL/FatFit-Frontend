@@ -2,7 +2,7 @@
  * Textos y opciones que muestra la interfaz.
  * Los datos del usuario (perfil, cálculos, comidas, rutina, Fati) vienen del backend.
  */
-import type { Condicion, LugarId, NivelActividad, Objetivo, Sexo, TiempoComida } from '@/api/tipos';
+import type { Condicion, Especialidad, LugarId, NivelActividad, Objetivo, Sexo, TiempoComida } from '@/api/tipos';
 
 /** Versión vigente del aviso de privacidad (req_Dom_30). */
 export const VERSION_AVISO = '2026-11';
@@ -85,4 +85,24 @@ export const fechaCorta = (iso: string) => {
 export const fechaHoy = () => {
   const t = new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
   return t.charAt(0).toUpperCase() + t.slice(1);
+};
+
+export const ESPECIALIDADES: { id: Especialidad; titulo: string; documento: string }[] = [
+  { id: 'medico', titulo: 'Médico', documento: 'Cédula profesional' },
+  { id: 'nutriologo', titulo: 'Nutriólogo', documento: 'Cédula profesional' },
+  { id: 'fisioterapeuta', titulo: 'Fisioterapeuta', documento: 'Cédula profesional' },
+  { id: 'entrenador', titulo: 'Entrenador certificado', documento: 'Certificación' },
+];
+
+export const nombreEspecialidad = (e: Especialidad | null) => ESPECIALIDADES.find((x) => x.id === e)?.titulo ?? 'Sin especialidad';
+
+export const nombreObjetivo = (o: Objetivo | null) => OBJETIVOS.find((x) => x.id === o)?.titulo ?? 'Sin objetivo';
+
+/** «hace 3 días», «hoy», «ayer». */
+export const haceCuanto = (iso: string | null) => {
+  if (!iso) return 'Sin registro';
+  const dias = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
+  if (dias <= 0) return 'Hoy';
+  if (dias === 1) return 'Ayer';
+  return `Hace ${dias} días`;
 };

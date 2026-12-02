@@ -13,11 +13,15 @@ import {
   TextStyle,
   View,
   ViewStyle,
+  useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { colors, fonts, radius } from '@/theme';
 import { Icon, IconName } from './Icon';
+
+/** A partir de este ancho, las pantallas de acceso se muestran como tarjeta centrada. */
+const ANCHO_TARJETA = 768;
 
 type Peso = '400' | '500' | '600' | '700' | '800';
 const FAMILIA: Record<Peso, string> = {
@@ -148,8 +152,26 @@ export function BarraProgreso({ valor, color = colors.primaryLight, alto = 6 }: 
 }
 
 /** Contenedor de pantalla: respeta el área segura y hace scroll. */
-export function Pantalla({ children, scroll = true, style }: { children: React.ReactNode; scroll?: boolean; style?: StyleProp<ViewStyle> }) {
+export function Pantalla({ children, scroll = true, style, tarjeta }: {
+  children: React.ReactNode;
+  scroll?: boolean;
+  style?: StyleProp<ViewStyle>;
+  /** En pantallas anchas (computadora) muestra el contenido en una tarjeta centrada, como un modal. */
+  tarjeta?: boolean;
+}) {
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+
+  if (tarjeta && width >= ANCHO_TARJETA) {
+    // flexGrow y los márgenes automáticos solo tienen sentido a pantalla completa.
+    const { flexGrow: _, paddingTop: __, ...propio } = StyleSheet.flatten(style) ?? {};
+    return (
+      <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={styles.fondoTarjeta} keyboardShouldPersistTaps="handled">
+        <View style={[styles.contenido, styles.tarjetaCentrada, propio]}>{children}</View>
+      </ScrollView>
+    );
+  }
+
   const contenido = [styles.contenido, { paddingTop: insets.top + 16 }, style];
   if (!scroll) return <View style={[{ flex: 1, backgroundColor: colors.bg }, contenido]}>{children}</View>;
   return (
@@ -285,6 +307,17 @@ const styles = StyleSheet.create({
   chip: { height: 36, paddingHorizontal: 14, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   badge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, alignSelf: 'flex-start' },
   contenido: { paddingHorizontal: 20, paddingBottom: 32, gap: 16 },
+  fondoTarjeta: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
+  tarjetaCentrada: {
+    width: '100%',
+    maxWidth: 460,
+    padding: 36,
+    paddingBottom: 32,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: colors.surface2,
+    backgroundColor: colors.sidebar,
+  },
   campo: {
     flexDirection: 'row',
     alignItems: 'center',
