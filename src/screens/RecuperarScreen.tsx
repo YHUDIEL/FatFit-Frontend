@@ -2,8 +2,10 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { colors } from '@/theme';
+import { textoError } from '@/api/cliente';
+import { useStore } from '@/store';
 import { Icon } from '@/components/Icon';
-import { Boton, Campo, Pantalla, Regresar, Titulo, Txt } from '@/components/ui';
+import { AvisoError, Boton, Campo, Pantalla, Regresar, Titulo, Txt } from '@/components/ui';
 
 const CORREO_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -12,15 +14,26 @@ export default function RecuperarScreen() {
   const [correo, setCorreo] = useState('');
   const [error, setError] = useState<string>();
   const [enviado, setEnviado] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const [errorServidor, setErrorServidor] = useState<string>();
+  const { recuperar } = useStore();
 
-  const enviar = () => {
+  const enviar = async () => {
     if (!CORREO_VALIDO.test(correo.trim())) {
       setError('Escribe un correo válido.');
       return;
     }
     setError(undefined);
-    // Con Supabase aquí irá supabase.auth.resetPasswordForEmail().
-    setEnviado(true);
+    setErrorServidor(undefined);
+    setEnviando(true);
+    try {
+      await recuperar(correo.trim());
+      setEnviado(true);
+    } catch (e) {
+      setErrorServidor(textoError(e));
+    } finally {
+      setEnviando(false);
+    }
   };
 
   if (enviado) {
@@ -61,7 +74,8 @@ export default function RecuperarScreen() {
         onSubmitEditing={enviar}
         error={error}
       />
-      <Boton label="Enviar enlace" onPress={enviar} />
+      {!!errorServidor && <AvisoError texto={errorServidor} />}
+      <Boton label="Enviar enlace" onPress={enviar} cargando={enviando} />
     </Pantalla>
   );
 }

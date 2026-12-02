@@ -8,8 +8,13 @@ FatFit registra los datos de salud y hábitos del usuario, calcula su meta diari
 - Expo SDK 58 · React Native 0.88 · React 19 · TypeScript estricto
 - Expo Router (rutas por archivos en `src/app/`)
 - `react-native-svg` para íconos y gráficas · fuente Inter
+- `expo-secure-store` para guardar la sesión en el celular
+- Backend: [FatFit-Backend](https://github.com/Uriel26-alt/FatFit-Backend-) (NestJS + PostgreSQL), consumido por su gateway en `http://localhost:3000/api`
 
 ## Inicio rápido
+
+1. Levanta el backend (en su carpeta): `docker compose up -d --build`
+2. En esta carpeta:
 
 ```bash
 npm install
@@ -17,14 +22,27 @@ npm run web      # navegador
 npm start        # QR para Expo Go
 ```
 
+En el celular la app busca el backend en la IP de la computadora que corre Expo (puerto 3000). Para otra dirección, copia `.env.example` a `.env.local` y define `EXPO_PUBLIC_API_URL`.
 
+## Estructura
+
+```
+src/
+├── api/          cliente HTTP (token, renovación, errores) y llamadas a cada microservicio
+├── app/          rutas de Expo Router
+├── screens/      pantallas
+├── components/   componentes de interfaz
+├── data/         catálogos y textos de la interfaz
+├── store.tsx     estado global conectado al backend
+└── theme.ts      colores y fuentes
+```
 
 ## Estado
 
 | Parte | Estado |
 |---|---|
-| Bienvenida, perfil inicial, Inicio, Comida, Entrenar, Fati, Perfil, Planes | Construidas con datos de ejemplo |
+| Registro con consentimiento, login, recuperar contraseña, cerrar sesión | Conectado al backend |
+| Cuestionario, resultados, Inicio, Comida, Entrenar, Fati, Perfil, Planes | Conectado al backend |
+| Buscar y agregar alimentos, escáner de código de barras | Pendiente |
 | Paneles del profesionista y del administrador | Rutas creadas, pantallas pendientes |
-| Conexión con el backend (Supabase), pagos y notificaciones | Pendiente |
-
-Los datos de ejemplo viven en `src/data/mock.ts`, el único archivo a sustituir cuando exista el backend.
+| Pagos reales y notificaciones | Pendiente |

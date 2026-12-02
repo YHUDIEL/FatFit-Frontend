@@ -2,20 +2,37 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { colors } from '@/theme';
-import { PLANES, PlanId } from '@/data/mock';
+import { textoError } from '@/api/cliente';
+import type { Plan, PlanId } from '@/api/tipos';
 import { useStore } from '@/store';
 import { Icon } from '@/components/Icon';
-import { Badge, Boton, Pantalla, ProBadge, Regresar, Titulo, Txt } from '@/components/ui';
+import { AvisoError, Badge, Boton, Cargando, Pantalla, ProBadge, Regresar, Titulo, Txt } from '@/components/ui';
+
+/** «$399 / mes» o «Gratis». */
+const precio = (p: Plan) => (p.precioMensual === null ? null : `$${Number(p.precioMensual).toLocaleString('es-MX')}`);
 
 export default function PlanesScreen() {
-  const { plan, cambiarPlan } = useStore();
+  const { plan, planes: PLANES, cambiarPlan, recargar } = useStore();
   const [elegido, setElegido] = useState<PlanId>('pro');
-  const nombre = PLANES.find((p) => p.id === elegido)!.nombre;
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState<string>();
 
-  const confirmar = () => {
-    // El cobro real va con Stripe (web) o RevenueCat (móvil); aquí solo cambia el estado local.
-    cambiarPlan(elegido);
-    router.back();
+  if (!PLANES.length) return <Cargando texto="Cargando planes…" />;
+  const nombre = PLANES.find((p) => p.id === elegido)?.nombre ?? '';
+
+  const confirmar = async () => {
+    // El backend cambia el plan al momento; el cobro con Stripe / RevenueCat todavía está simulado.
+    setGuardando(true);
+    setError(undefined);
+    try {
+      await cambiarPlan(elegido);
+      router.back();
+    } catch (e) {
+      setError(textoError(e));
+      recargar();
+    } finally {
+      setGuardando(false);
+    }
   };
 
   return (
@@ -61,8 +78,8 @@ export default function PlanesScreen() {
                 <Txt size={14} lh={1.45} color={colors.mute}>{p.resumen}</Txt>
               )}
               <Txt w="700" size={16}>
-                {p.precio ?? 'Gratis'}
-                {p.precio && <Txt size={13} color={colors.mute}> / mes</Txt>}
+                {precio(p) ?? 'Gratis'}
+                {precio(p) && <Txt size={13} color={colors.mute}> / mes</Txt>}
               </Txt>
             </Pressable>
           );
@@ -70,7 +87,8 @@ export default function PlanesScreen() {
       </View>
 
       <View style={{ gap: 10, marginTop: 'auto' }}>
-        <Boton label={elegido === plan ? 'Ya tienes este plan' : `Elegir ${nombre}`} disabled={elegido === plan} onPress={confirmar} />
+        {!!error && <AvisoError texto={error} />}
+        <Boton label={elegido === plan ? 'Ya tienes este plan' : `Elegir ${nombre}`} disabled={elegido === plan} onPress={confirmar} cargando={guardando} />
         <Txt size={12} lh={1.5} color={colors.mute2} style={{ textAlign: 'center' }}>
           Cancela cuando quieras. Tus datos se quedan contigo aunque regreses a Básico.
         </Txt>

@@ -1,22 +1,37 @@
 import React, { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, ScrollViewInstance, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, ScrollViewInstance, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { colors, fonts } from '@/theme';
-import { SUGERENCIAS_FATI } from '@/data/mock';
+import { textoError } from '@/api/cliente';
+import { SUGERENCIAS_FATI } from '@/data/catalogos';
 import { useStore } from '@/store';
 import { Icon } from '@/components/Icon';
-import { BotonIcono, Txt } from '@/components/ui';
+import { AvisoError, BotonIcono, Txt } from '@/components/ui';
 
 export default function FatiScreen() {
   const insets = useSafeAreaInsets();
   const { mensajes, cuota, enviarAFati } = useStore();
   const [texto, setTexto] = useState('');
+  const [pendienteTexto, setPendienteTexto] = useState<string | null>(null);
+  const [error, setError] = useState<string>();
   const scroll = useRef<ScrollViewInstance>(null);
 
-  const enviar = (t: string) => {
-    enviarAFati(t);
+  const enviar = async (t: string) => {
+    const limpio = t.trim();
+    if (!limpio || pendienteTexto) return;
     setTexto('');
+    setError(undefined);
+    // Se muestra la pregunta mientras Fati contesta.
+    setPendienteTexto(limpio);
+    try {
+      await enviarAFati(limpio);
+    } catch (e) {
+      setError(textoError(e));
+      setTexto(limpio);
+    } finally {
+      setPendienteTexto(null);
+    }
   };
 
   return (
@@ -31,7 +46,7 @@ export default function FatiScreen() {
             <Txt size={13} color={colors.mute}>Tu asistente FatFit</Txt>
           </View>
           <Pressable accessibilityRole="button" accessibilityHint="Ver planes" onPress={() => router.push('/planes')} style={styles.cuota}>
-            <Txt w="600" size={13}>{cuota.usadas} de {cuota.limite} este mes</Txt>
+            <Txt w="600" size={13}>{cuota ? `${cuota.usadas} de ${cuota.limite} este mes` : 'Ver planes'}</Txt>
           </Pressable>
         </View>
         <View style={styles.aviso}>
@@ -45,13 +60,13 @@ export default function FatiScreen() {
         contentContainerStyle={{ padding: 20, gap: 14 }}
         onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}
       >
-        {mensajes.map((m) =>
+        {mensajes.map((m, i) =>
           m.de === 'usuario' ? (
-            <View key={m.id} style={[styles.burbuja, styles.usuario]}>
+            <View key={`${m.id ?? 'local'}-${i}`} style={[styles.burbuja, styles.usuario]}>
               <Txt lh={1.45}>{m.texto}</Txt>
             </View>
           ) : (
-            <View key={m.id} style={{ alignSelf: 'flex-start', maxWidth: '88%', gap: 8 }}>
+            <View key={`${m.id ?? 'local'}-${i}`} style={{ alignSelf: 'flex-start', maxWidth: '88%', gap: 8 }}>
               <View style={[styles.burbuja, styles.fati]}>
                 <Txt lh={1.5}>{m.texto}</Txt>
               </View>
@@ -64,13 +79,26 @@ export default function FatiScreen() {
             </View>
           ),
         )}
-        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-          {SUGERENCIAS_FATI.map((s) => (
-            <Pressable key={s} accessibilityRole="button" onPress={() => enviar(s)} style={styles.sugerencia}>
-              <Txt size={14}>{s}</Txt>
-            </Pressable>
-          ))}
-        </View>
+        {pendienteTexto ? (
+          <>
+            <View style={[styles.burbuja, styles.usuario]}>
+              <Txt lh={1.45}>{pendienteTexto}</Txt>
+            </View>
+            <View accessibilityLiveRegion="polite" style={[styles.burbuja, styles.fati, { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
+              <ActivityIndicator size="small" color={colors.primaryLight} />
+              <Txt size={14} color={colors.mute}>Fati está escribiendo…</Txt>
+            </View>
+          </>
+        ) : (
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+            {SUGERENCIAS_FATI.map((s) => (
+              <Pressable key={s} accessibilityRole="button" onPress={() => enviar(s)} style={styles.sugerencia}>
+                <Txt size={14}>{s}</Txt>
+              </Pressable>
+            ))}
+          </View>
+        )}
+        {!!error && <AvisoError texto={error} />}
       </ScrollView>
 
       <View style={styles.entrada}>

@@ -2,15 +2,18 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { colors } from '@/theme';
-import { ALIMENTOS_COMUNES, CONDICIONES, Condicion, LUGARES, MINUTOS, NIVELES, OBJETIVOS, SEXOS } from '@/data/mock';
-import { imc } from '@/logic/calculos';
+import { textoError } from '@/api/cliente';
+import type { Condicion } from '@/api/tipos';
+import { ALIMENTOS_COMUNES, CONDICIONES, CONDICIONES_RIESGO as RIESGO, LUGARES, MINUTOS, NIVELES, OBJETIVOS, SEXOS } from '@/data/catalogos';
 import { useStore } from '@/store';
-import { BarraProgreso, Boton, BotonIcono, Campo, Chip, Opcion, Pantalla, Tarjeta, Titulo, Txt } from '@/components/ui';
+import { AvisoError, BarraProgreso, Boton, BotonIcono, Campo, Chip, Opcion, Pantalla, Tarjeta, Titulo, Txt } from '@/components/ui';
 
 const PASOS = ['Sobre ti', 'Tu actividad', 'Dónde entrenas', 'Tu salud', 'Tu objetivo', 'Lo que comes'];
-const RIESGO: Condicion[] = ['embarazo', 'cardiopatia', 'diabetes'];
 
 const numero = (s: string) => Number(s.replace(',', '.'));
+
+/** Solo para bloquear la opción «Bajar de peso» en pantalla; el cálculo oficial lo hace el backend. */
+const imcAproximado = (kg: number, cm: number) => kg / (cm / 100) ** 2;
 
 /**
  * Perfil inicial en 6 pasos (req_fun_08 a req_fun_11).
@@ -20,16 +23,19 @@ const numero = (s: string) => Number(s.replace(',', '.'));
 export default function CuestionarioScreen() {
   const { modo } = useLocalSearchParams<{ modo?: string }>();
   const editar = modo === 'editar';
-  const { perfil, actualizarPerfil, terminarCuestionario } = useStore();
+  const { perfil, actualizarPerfil, guardarPerfil, recargar, pesoActual } = useStore();
   const [paso, setPaso] = useState(0);
   const [errores, setErrores] = useState<Record<string, string>>({});
+  const [guardando, setGuardando] = useState(false);
+  const [errorServidor, setErrorServidor] = useState<string>();
 
   // Los números se capturan como texto y se validan al continuar.
   const [edad, setEdad] = useState(perfil.edad?.toString() ?? '');
   const [altura, setAltura] = useState(perfil.alturaCm?.toString() ?? '');
   const [peso, setPeso] = useState(perfil.pesoInicialKg?.toString() ?? '');
 
-  const imcBorrador = numero(peso) > 0 && numero(altura) > 0 ? imc(numero(peso), numero(altura)) : null;
+  const pesoParaImc = editar ? pesoActual : numero(peso);
+  const imcBorrador = pesoParaImc > 0 && numero(altura) > 0 ? imcAproximado(pesoParaImc, numero(altura)) : null;
   const ultimo = paso === PASOS.length - 1;
 
   const validar = (): boolean => {
@@ -53,29 +59,40 @@ export default function CuestionarioScreen() {
     return Object.keys(e).length === 0;
   };
 
-  const continuar = () => {
+  const continuar = async () => {
     if (!validar()) return;
-    if (paso === 0) {
-      actualizarPerfil({
-        edad: numero(edad),
-        alturaCm: Math.round(numero(altura)),
-        ...(editar ? {} : { pesoInicialKg: Math.round(numero(peso) * 10) / 10 }),
-      });
+    // Cada paso se guarda en el backend; así, si la app se cierra, no se pierde lo contestado.
+    const datos =
+      paso === 0
+        ? {
+            ...perfil,
+            edad: numero(edad),
+            alturaCm: Math.round(numero(altura)),
+            ...(editar ? {} : { pesoInicialKg: Math.round(numero(peso) * 10) / 10 }),
+          }
+        : perfil;
+    setGuardando(true);
+    setErrorServidor(undefined);
+    try {
+      await guardarPerfil(datos);
+      if (!ultimo) {
+        setPaso(paso + 1);
+        return;
+      }
+      // Con el perfil completo el backend ya puede calcular: se traen meta, rutina y lo demás.
+      await recargar();
+      if (editar) router.back();
+      else router.replace('/resultados');
+    } catch (e) {
+      setErrorServidor(textoError(e));
+    } finally {
+      setGuardando(false);
     }
-    if (!ultimo) {
-      setPaso(paso + 1);
-      return;
-    }
-    if (editar) {
-      router.back();
-      return;
-    }
-    terminarCuestionario();
-    router.replace('/resultados');
   };
 
   const regresar = () => {
     setErrores({});
+    setErrorServidor(undefined);
     if (paso > 0) setPaso(paso - 1);
     else if (router.canGoBack()) router.back();
     else router.replace('/bienvenida');
@@ -238,7 +255,10 @@ export default function CuestionarioScreen() {
         </>
       )}
 
-      <Boton label={ultimo ? (editar ? 'Guardar cambios' : 'Ver mi plan') : 'Continuar'} onPress={continuar} style={{ marginTop: 'auto' }} />
+      <View style={{ gap: 12, marginTop: 'auto' }}>
+        {!!errorServidor && <AvisoError texto={errorServidor} />}
+        <Boton label={ultimo ? (editar ? 'Guardar cambios' : 'Ver mi plan') : 'Continuar'} onPress={continuar} cargando={guardando} />
+      </View>
     </Pantalla>
   );
 }

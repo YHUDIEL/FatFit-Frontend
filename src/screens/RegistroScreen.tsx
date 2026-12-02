@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { colors } from '@/theme';
+import { textoError } from '@/api/cliente';
 import { useStore } from '@/store';
-import { Boton, BotonIcono, Campo, Casilla, Pantalla, pendiente, Regresar, Titulo, Txt } from '@/components/ui';
+import { AvisoError, Boton, BotonIcono, Campo, Casilla, Pantalla, pendiente, Regresar, Titulo, Txt } from '@/components/ui';
 
 const CORREO_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -20,8 +21,10 @@ export default function RegistroScreen() {
   const [terminos, setTerminos] = useState(false);
   const [salud, setSalud] = useState(false);
   const [errores, setErrores] = useState<Errores>({});
+  const [errorServidor, setErrorServidor] = useState<string>();
+  const [enviando, setEnviando] = useState(false);
 
-  const crear = () => {
+  const crear = async () => {
     const e: Errores = {};
     if (nombre.trim().length < 2) e.nombre = 'Escribe tu nombre.';
     if (!CORREO_VALIDO.test(correo.trim())) e.correo = 'Escribe un correo válido.';
@@ -33,10 +36,18 @@ export default function RegistroScreen() {
     if (!terminos) e.terminos = 'Necesitas aceptar los términos y el aviso de privacidad.';
     if (!salud) e.salud = 'Sin esta autorización no podemos calcular tu plan.';
     setErrores(e);
+    setErrorServidor(undefined);
     if (Object.keys(e).length) return;
-    // Sin backend todavía. Con Supabase aquí irá supabase.auth.signUp() y se guardará el consentimiento.
-    registrar(nombre.trim(), correo.trim());
-    router.replace('/cuestionario');
+    setEnviando(true);
+    try {
+      // El backend guarda la cuenta junto con el consentimiento aceptado.
+      await registrar(nombre.trim(), correo.trim(), contrasena);
+      router.replace('/cuestionario');
+    } catch (err) {
+      setErrorServidor(textoError(err));
+    } finally {
+      setEnviando(false);
+    }
   };
 
   return (
@@ -109,7 +120,8 @@ export default function RegistroScreen() {
       </View>
 
       <View style={{ gap: 14 }}>
-        <Boton label="Crear cuenta" onPress={crear} />
+        {!!errorServidor && <AvisoError texto={errorServidor} />}
+        <Boton label="Crear cuenta" onPress={crear} cargando={enviando} />
         <View style={styles.fila}>
           <Txt size={14} color={colors.mute}>¿Ya tienes cuenta?</Txt>
           <Pressable accessibilityRole="link" onPress={() => router.replace('/login')} style={styles.enlace}>

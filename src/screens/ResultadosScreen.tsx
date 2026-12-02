@@ -2,16 +2,24 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { colors } from '@/theme';
-import { MINIMO_SEGURO } from '@/logic/calculos';
 import { kcal, useStore } from '@/store';
 import { Icon } from '@/components/Icon';
-import { Boton, Etiqueta, Pantalla, Tarjeta, Titulo, Txt } from '@/components/ui';
+import { AvisoError, Boton, Cargando, Etiqueta, Pantalla, Tarjeta, Titulo, Txt } from '@/components/ui';
 
-/** req_fun_14 a req_fun_19: resultados del cálculo base, cada uno con su explicación. */
+/** req_fun_14 a req_fun_19: resultados del cálculo base (los calcula el backend), cada uno con su explicación. */
 export default function ResultadosScreen() {
-  const { perfil, calculo: c } = useStore();
-  const nombre = perfil.nombre.trim().split(' ')[0];
-  const minimo = MINIMO_SEGURO[perfil.sexo ?? 'mujer'];
+  const { usuario, perfil, calculo: c, cargando, errorCarga, recargar } = useStore();
+  const nombre = usuario?.nombre.trim().split(' ')[0] ?? '';
+
+  if (!c) {
+    if (cargando) return <Cargando texto="Calculando tu plan…" />;
+    return (
+      <Pantalla>
+        <AvisoError texto={errorCarga ?? 'No pudimos calcular tu plan.'} onReintentar={recargar} />
+      </Pantalla>
+    );
+  }
+  const minimo = c.minimoSeguro;
 
   const explicacionMeta =
     perfil.objetivo === 'bajar' && c.deficit > 0

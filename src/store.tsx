@@ -1,262 +1,293 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
-import {
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { cargarTokens, cuandoExpire, fijarTokens, textoError } from '@/api/cliente';
+import { auth, entrenamiento, fati, nutricion, salud } from '@/api/servicios';
+import type {
   Alimento,
-  ANALISIS_AYER,
-  COMIDAS_HOY,
-  CUOTA_FATI_USADAS,
-  ESTADISTICAS_DEMO,
-  LugarId,
+  Analisis,
+  Calculo,
+  ComidasDia,
+  Cuota,
+  Estadisticas,
+  Medicion,
   Mensaje,
   Perfil,
-  PERFIL_DEMO,
-  PERFIL_VACIO,
-  PESOS_INICIALES,
-  PLANES,
+  Plan,
   PlanId,
-  RUTINA_HOY,
+  RutinaHoy,
+  Sesion,
   TiempoComida,
-  VERSION_AVISO,
-} from '@/data/mock';
-import { imc, PerfilFisico, resumen } from '@/logic/calculos';
+  Totales,
+  Usuario,
+} from '@/api/tipos';
+import { fechaCorta } from '@/data/catalogos';
 
-export type Rol = 'usuario' | 'profesionista' | 'admin';
-export type Sesion = { correo: string; rol: Rol };
-export type Consentimiento = { version: string; fecha: string };
-
-type Totales = { kcal: number; p: number; c: number; g: number };
-type Calculo = ReturnType<typeof resumen>;
-
-const COMIDAS_VACIAS: Record<TiempoComida, Alimento[]> = { desayuno: [], comida: [], cena: [], colacion: [] };
-
-const EQUIPO: Record<LugarId, { nombre: string; equipo: string }> = {
-  casa: { nombre: 'Fuerza en casa', equipo: 'sin equipo' },
-  casaEquipo: { nombre: 'Fuerza en casa', equipo: 'equipo básico' },
-  gimnasio: { nombre: 'Fuerza en gimnasio', equipo: 'máquinas y pesas' },
-  parque: { nombre: 'Cardio y fuerza al aire libre', equipo: 'sin equipo' },
+const PERFIL_VACIO: Perfil = {
+  edad: null,
+  sexo: null,
+  alturaCm: null,
+  pesoInicialKg: null,
+  nivelActividad: null,
+  objetivo: null,
+  lugar: 'casa',
+  minutos: 30,
+  condiciones: [],
+  condicionOtra: '',
+  alimentos: [],
+  alimentoOtro: '',
 };
 
+const COMIDAS_VACIAS: Record<TiempoComida, Alimento[]> = { desayuno: [], comida: [], cena: [], colacion: [] };
+const TOTALES_VACIOS: Totales = { kcal: 0, p: 0, c: 0, g: 0 };
+
+const esCompleto = (p: Perfil) =>
+  [p.edad, p.sexo, p.alturaCm, p.pesoInicialKg, p.nivelActividad, p.objetivo].every((v) => v !== null);
+
 type Estado = {
-  sesion: Sesion | null;
-  consentimiento: Consentimiento | null;
-  /** Entra con la usuaria de ejemplo (mientras no haya backend). */
-  iniciarSesion: (correo: string) => void;
-  /** Cuenta nueva: perfil vacío y consentimiento firmado (req_fun_01, req_fun_02). */
-  registrar: (nombre: string, correo: string) => void;
-  cerrarSesion: () => void;
+  /** false mientras se revisa si había una sesión guardada. */
+  listo: boolean;
+  usuario: Usuario | null;
+  cargando: boolean;
+  errorCarga: string | null;
+  recargar: () => Promise<void>;
+
+  iniciarSesion: (correo: string, contrasena: string) => Promise<void>;
+  registrar: (nombre: string, correo: string, contrasena: string) => Promise<void>;
+  recuperar: (correo: string) => Promise<void>;
+  cerrarSesion: () => Promise<void>;
 
   perfil: Perfil;
   perfilCompleto: boolean;
+  /** Cambia el borrador local del cuestionario (sin guardar). */
   actualizarPerfil: (cambios: Partial<Perfil>) => void;
-  /** Al terminar el cuestionario: crea el primer registro de peso si no hay. */
-  terminarCuestionario: () => void;
-  calculo: Calculo;
-  estadisticas: { rachaDias: number; entrenosTotales: number };
-  rutina: typeof RUTINA_HOY;
+  /** Guarda el perfil en el backend. */
+  guardarPerfil: (cambios?: Partial<Perfil>) => Promise<void>;
 
+  calculo: Calculo | null;
   pesos: { fecha: string; kg: number }[];
   pesoActual: number;
-  registrarPeso: (kg: number) => void;
+  registrarPeso: (kg: number) => Promise<void>;
+
+  rutina: RutinaHoy | null;
+  estadisticas: Estadisticas;
+  toggleEjercicio: (id: string) => Promise<void>;
 
   comidas: Record<TiempoComida, Alimento[]>;
   totales: Totales;
-  analisisAyer: typeof ANALISIS_AYER | null;
-  quitarAlimento: (tiempo: TiempoComida, id: string) => void;
+  analisisAyer: Analisis | null;
+  quitarAlimento: (id: string) => Promise<void>;
 
-  completados: string[];
-  toggleEjercicio: (id: string) => void;
-
+  planes: Plan[];
   plan: PlanId;
-  cambiarPlan: (p: PlanId) => void;
+  cambiarPlan: (p: PlanId) => Promise<void>;
 
   mensajes: Mensaje[];
-  cuota: { usadas: number; limite: number };
-  enviarAFati: (texto: string) => void;
+  cuota: Cuota | null;
+  enviarAFati: (texto: string) => Promise<void>;
 };
 
 const Ctx = createContext<Estado | null>(null);
 
-/** Perfil completo = todo lo que el motor necesita para calcular. */
-function esCompleto(p: Perfil) {
-  return p.edad !== null && p.sexo !== null && p.alturaCm !== null && p.pesoInicialKg !== null && p.nivelActividad !== null && p.objetivo !== null;
-}
-
-function conversacionDemo(c: Calculo): Mensaje[] {
-  return [
-    { id: 'm1', de: 'usuario', texto: `¿Qué es el déficit calórico y por qué mi meta es de ${c.meta.toLocaleString('es-MX')}?` },
-    {
-      id: 'm2',
-      de: 'fati',
-      basadoEnCalculos: true,
-      texto:
-        `Tu cuerpo gasta cerca de ${c.gastoDiario.toLocaleString('es-MX')} kcal al día. Si comes un poco menos, usa tu energía guardada: eso es el déficit.\n\n` +
-        `Tu meta de ${c.meta.toLocaleString('es-MX')} kcal deja un déficit de ${c.deficit} kcal. Es suficiente para avanzar entre ${c.ritmo.min} y ${c.ritmo.max} kg por semana sin pasar hambre.`,
-    },
-    { id: 'm3', de: 'usuario', texto: 'Me cuesta la sentadilla, ¿la puedo cambiar?' },
-    {
-      id: 'm4',
-      de: 'fati',
-      texto: '¡Claro! De tu rutina puedes hacer puente de glúteo o elevación de talones sentada. Trabajan piernas y no cargan tus rodillas.',
-    },
-  ];
-}
-
-function saludoFati(nombre: string): Mensaje[] {
-  const primero = nombre.trim().split(' ')[0];
-  return [
-    {
-      id: 'm0',
-      de: 'fati',
-      texto: `¡Hola${primero ? `, ${primero}` : ''}! Soy Fati. Puedo explicarte tu meta, tus comidas o tu rutina con palabras simples. ¿Por dónde empezamos?`,
-    },
-  ];
-}
-
 export function StoreProvider({ children }: { children: React.ReactNode }) {
-  const [sesion, setSesion] = useState<Sesion | null>(null);
-  const [consentimiento, setConsentimiento] = useState<Consentimiento | null>(null);
-  const [esDemo, setEsDemo] = useState(true);
-  const [perfil, setPerfil] = useState<Perfil>(PERFIL_DEMO);
-  const [pesos, setPesos] = useState(PESOS_INICIALES);
-  const [comidas, setComidas] = useState(COMIDAS_HOY);
-  const [completados, setCompletados] = useState<string[]>([]);
+  const [listo, setListo] = useState(false);
+  const [usuario, setUsuario] = useState<Usuario | null>(null);
+  const [cargando, setCargando] = useState(false);
+  const [errorCarga, setErrorCarga] = useState<string | null>(null);
+
+  const [perfil, setPerfil] = useState<Perfil>(PERFIL_VACIO);
+  const [perfilCompleto, setPerfilCompleto] = useState(false);
+  const [calculo, setCalculo] = useState<Calculo | null>(null);
+  const [mediciones, setMediciones] = useState<Medicion[]>([]);
+  const [rutina, setRutina] = useState<RutinaHoy | null>(null);
+  const [estadisticas, setEstadisticas] = useState<Estadisticas>({ rachaDias: 0, entrenosTotales: 0, entrenosSemana: 0 });
+  const [dia, setDia] = useState<ComidasDia | null>(null);
+  const [analisisAyer, setAnalisisAyer] = useState<Analisis | null>(null);
+  const [planes, setPlanes] = useState<Plan[]>([]);
   const [plan, setPlan] = useState<PlanId>('basico');
-  const [usadas, setUsadas] = useState(CUOTA_FATI_USADAS);
-  const [extra, setExtra] = useState<Mensaje[]>([]);
+  const [mensajes, setMensajes] = useState<Mensaje[]>([]);
+  const [cuota, setCuota] = useState<Cuota | null>(null);
 
-  const iniciarSesion = useCallback((correo: string) => {
-    setSesion({ correo, rol: 'usuario' });
-    setConsentimiento({ version: VERSION_AVISO, fecha: new Date().toISOString() });
-    setEsDemo(true);
-    setPerfil(PERFIL_DEMO);
-    setPesos(PESOS_INICIALES);
-    setComidas(COMIDAS_HOY);
-    setCompletados([]);
+  const limpiar = useCallback(() => {
+    setUsuario(null);
+    setPerfil(PERFIL_VACIO);
+    setPerfilCompleto(false);
+    setCalculo(null);
+    setMediciones([]);
+    setRutina(null);
+    setDia(null);
+    setAnalisisAyer(null);
+    setMensajes([]);
+    setCuota(null);
     setPlan('basico');
-    setUsadas(CUOTA_FATI_USADAS);
-    setExtra([]);
   }, []);
 
-  const registrar = useCallback((nombre: string, correo: string) => {
-    setSesion({ correo, rol: 'usuario' });
-    setConsentimiento({ version: VERSION_AVISO, fecha: new Date().toISOString() });
-    setEsDemo(false);
-    setPerfil({ ...PERFIL_VACIO, nombre });
-    setPesos([]);
-    setComidas(COMIDAS_VACIAS);
-    setCompletados([]);
-    setPlan('basico');
-    setUsadas(0);
-    setExtra([]);
+  /** Trae todo lo que necesitan las pestañas. Lo que falle no tumba lo demás. */
+  const cargarTodo = useCallback(async () => {
+    setCargando(true);
+    setErrorCarga(null);
+    try {
+      const p = await salud.perfil();
+      const { completo, ...resto } = p;
+      setPerfil(resto);
+      setPerfilCompleto(completo);
+      const [planesR, suscripcionR, conversacionR] = await Promise.allSettled([fati.planes(), fati.suscripcion(), fati.conversacion()]);
+      if (planesR.status === 'fulfilled') setPlanes(planesR.value);
+      if (suscripcionR.status === 'fulfilled') {
+        setPlan(suscripcionR.value.plan.id);
+        setCuota(suscripcionR.value.cuota);
+      }
+      if (conversacionR.status === 'fulfilled') {
+        setMensajes(conversacionR.value.mensajes);
+        setCuota(conversacionR.value.cuota);
+      }
+      if (!completo) return;
+      const [calc, med, rut, est, com, ana] = await Promise.allSettled([
+        salud.calculo(),
+        salud.mediciones(),
+        entrenamiento.hoy(),
+        entrenamiento.estadisticas(),
+        nutricion.hoy(),
+        nutricion.analisisAyer(),
+      ]);
+      if (calc.status === 'fulfilled') setCalculo(calc.value);
+      if (med.status === 'fulfilled') setMediciones(med.value);
+      if (rut.status === 'fulfilled') setRutina(rut.value);
+      if (est.status === 'fulfilled') setEstadisticas(est.value);
+      if (com.status === 'fulfilled') setDia(com.value);
+      if (ana.status === 'fulfilled') setAnalisisAyer(ana.value);
+      const fallo = [calc, med, rut, com].find((r) => r.status === 'rejected');
+      if (fallo && fallo.status === 'rejected') setErrorCarga(textoError(fallo.reason));
+    } catch (e) {
+      setErrorCarga(textoError(e));
+    } finally {
+      setCargando(false);
+    }
   }, []);
 
-  const cerrarSesion = useCallback(() => setSesion(null), []);
+  // Al abrir la app: si hay una sesión guardada, se recupera.
+  useEffect(() => {
+    cuandoExpire(limpiar);
+    (async () => {
+      try {
+        if (await cargarTokens()) {
+          const yo = await auth.yo();
+          setUsuario(yo);
+          await cargarTodo();
+        }
+      } catch {
+        await fijarTokens(null);
+        limpiar();
+      } finally {
+        setListo(true);
+      }
+    })();
+  }, [cargarTodo, limpiar]);
+
+  const entrar = useCallback(
+    async (s: Sesion) => {
+      await fijarTokens({ tokenAcceso: s.tokenAcceso, tokenRefresco: s.tokenRefresco });
+      setUsuario(s.usuario);
+      await cargarTodo();
+    },
+    [cargarTodo],
+  );
+
+  const iniciarSesion = useCallback(async (correo: string, contrasena: string) => entrar(await auth.login(correo, contrasena)), [entrar]);
+
+  const registrar = useCallback(
+    async (nombre: string, correo: string, contrasena: string) => entrar(await auth.registro({ nombre, correo, contrasena })),
+    [entrar],
+  );
+
+  const recuperar = useCallback(async (correo: string) => {
+    await auth.recuperar(correo);
+  }, []);
+
+  const cerrarSesion = useCallback(async () => {
+    await auth.logout().catch(() => undefined);
+    await fijarTokens(null);
+    limpiar();
+  }, [limpiar]);
 
   const actualizarPerfil = useCallback((cambios: Partial<Perfil>) => setPerfil((p) => ({ ...p, ...cambios })), []);
 
-  const terminarCuestionario = useCallback(() => {
-    setPesos((p) => (p.length || perfil.pesoInicialKg === null ? p : [{ fecha: 'Inicio', kg: perfil.pesoInicialKg }]));
-  }, [perfil.pesoInicialKg]);
-
-  const registrarPeso = useCallback((kg: number) => {
-    // Un registro por día: si ya hay uno de hoy, se reemplaza.
-    setPesos((p) => (p.length && p[p.length - 1].fecha === 'Hoy' ? [...p.slice(0, -1), { fecha: 'Hoy', kg }] : [...p, { fecha: 'Hoy', kg }]));
-  }, []);
-
-  const quitarAlimento = useCallback((tiempo: TiempoComida, id: string) => {
-    setComidas((c) => ({ ...c, [tiempo]: c[tiempo].filter((a) => a.id !== id) }));
-  }, []);
-
-  const toggleEjercicio = useCallback((id: string) => {
-    setCompletados((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
-  }, []);
-
-  const pesoActual = pesos.length ? pesos[pesos.length - 1].kg : (perfil.pesoInicialKg ?? 70);
-
-  // Mientras el perfil está incompleto se usan valores neutros; las pestañas no se muestran hasta completarlo.
-  const perfilFisico = useMemo<PerfilFisico>(
-    () => ({
-      edad: perfil.edad ?? 30,
-      sexo: perfil.sexo ?? 'mujer',
-      alturaCm: perfil.alturaCm ?? 165,
-      pesoKg: pesoActual,
-      nivelActividad: perfil.nivelActividad ?? 'sedentario',
-      objetivo: perfil.objetivo ?? 'mantener',
-      condiciones: perfil.condiciones,
-    }),
-    [perfil, pesoActual],
-  );
-
-  const calculo = useMemo(() => resumen(perfilFisico), [perfilFisico]);
-  const limite = PLANES.find((p) => p.id === plan)!.cuotaFati;
-
-  const enviarAFati = useCallback(
-    (texto: string) => {
-      const t = texto.trim();
-      if (!t) return;
-      const id = String(Date.now());
-      // La cuota real se valida en el servidor (req_noFun_06); aquí solo se simula.
-      if (usadas >= limite) {
-        setExtra((m) => [
-          ...m,
-          { id: `${id}u`, de: 'usuario', texto: t },
-          { id: `${id}f`, de: 'fati', texto: 'Ya usaste tus preguntas de este mes. Se renuevan el 1 de diciembre, o puedes subir a Fati Max o Pro para seguir platicando.' },
-        ]);
-        return;
-      }
-      setUsadas((u) => u + 1);
-      setExtra((m) => [
-        ...m,
-        { id: `${id}u`, de: 'usuario', texto: t },
-        { id: `${id}f`, de: 'fati', texto: 'Esta es una respuesta de ejemplo. Cuando exista el backend, Fati te contestará usando tus cálculos.' },
-      ]);
+  const guardarPerfil = useCallback(
+    async (cambios?: Partial<Perfil>) => {
+      const enviar = cambios ?? perfil;
+      // Solo se mandan los campos con valor; el backend guarda por pasos.
+      const cuerpo = Object.fromEntries(Object.entries(enviar).filter(([, v]) => v !== null && v !== undefined)) as Partial<Perfil>;
+      const { completo, ...resto } = await salud.guardarPerfil(cuerpo);
+      setPerfil(resto);
+      setPerfilCompleto(completo);
     },
-    [usadas, limite],
+    [perfil],
   );
+
+  const registrarPeso = useCallback(async (kg: number) => {
+    const r = await salud.registrarPeso(kg);
+    setMediciones(r.mediciones);
+    if (r.calculo) setCalculo(r.calculo);
+  }, []);
+
+  const toggleEjercicio = useCallback(async (id: string) => {
+    const r = await entrenamiento.alternar(id);
+    setRutina(r);
+    if (r.completada) entrenamiento.estadisticas().then(setEstadisticas).catch(() => undefined);
+  }, []);
+
+  const quitarAlimento = useCallback(async (id: string) => {
+    setDia(await nutricion.quitar(id));
+  }, []);
+
+  const cambiarPlan = useCallback(async (p: PlanId) => {
+    const r = await fati.cambiarPlan(p);
+    setPlan(p);
+    setCuota(r.cuota);
+  }, []);
+
+  const enviarAFati = useCallback(async (texto: string) => {
+    const t = texto.trim();
+    if (!t) return;
+    const r = await fati.enviar(t);
+    // El saludo inicial no se guarda en el servidor; se quita al llegar la primera respuesta real.
+    setMensajes((m) => [...m.filter((x) => x.id !== 'saludo'), ...r.mensajes]);
+    setCuota(r.cuota);
+  }, []);
 
   const value = useMemo<Estado>(() => {
-    const todos = Object.values(comidas).flat();
-    const totales = todos.reduce<Totales>((s, a) => ({ kcal: s.kcal + a.kcal, p: s.p + a.p, c: s.c + a.c, g: s.g + a.g }), { kcal: 0, p: 0, c: 0, g: 0 });
-    const bajoImpacto = perfil.condiciones.length > 0 || imc(pesoActual, perfilFisico.alturaCm) >= 35;
-    const nota = perfil.condiciones.includes('rodilla')
-      ? 'Rutina sin saltos para cuidar tus rodillas, según tu perfil.'
-      : bajoImpacto
-        ? 'Rutina de bajo impacto adaptada a tu perfil.'
-        : 'Rutina para empezar poco a poco; subirá de nivel según tu avance.';
+    const pesos = mediciones.map((m) => ({ fecha: fechaCorta(m.fecha), kg: m.pesoKg }));
     return {
-      sesion,
-      consentimiento,
+      listo,
+      usuario,
+      cargando,
+      errorCarga,
+      recargar: cargarTodo,
       iniciarSesion,
       registrar,
+      recuperar,
       cerrarSesion,
       perfil,
-      perfilCompleto: esCompleto(perfil),
+      perfilCompleto: perfilCompleto && esCompleto(perfil),
       actualizarPerfil,
-      terminarCuestionario,
+      guardarPerfil,
       calculo,
-      estadisticas: esDemo ? ESTADISTICAS_DEMO : { rachaDias: 0, entrenosTotales: 0 },
-      rutina: {
-        ...RUTINA_HOY,
-        nombre: `${EQUIPO[perfil.lugar].nombre}${bajoImpacto ? ' · bajo impacto' : ''}`,
-        equipo: EQUIPO[perfil.lugar].equipo,
-        minutos: perfil.minutos,
-        nota,
-      },
       pesos,
-      pesoActual,
+      pesoActual: pesos.length ? pesos[pesos.length - 1].kg : (perfil.pesoInicialKg ?? 0),
       registrarPeso,
-      comidas,
-      totales,
-      analisisAyer: esDemo ? ANALISIS_AYER : null,
-      quitarAlimento,
-      completados,
+      rutina,
+      estadisticas,
       toggleEjercicio,
+      comidas: dia?.comidas ?? COMIDAS_VACIAS,
+      totales: dia?.totales ?? TOTALES_VACIOS,
+      analisisAyer,
+      quitarAlimento,
+      planes,
       plan,
-      cambiarPlan: setPlan,
-      mensajes: [...(esDemo ? conversacionDemo(calculo) : saludoFati(perfil.nombre)), ...extra],
-      cuota: { usadas, limite },
+      cambiarPlan,
+      mensajes,
+      cuota,
       enviarAFati,
     };
-  }, [sesion, consentimiento, iniciarSesion, registrar, cerrarSesion, perfil, perfilFisico, actualizarPerfil, terminarCuestionario, calculo, esDemo, pesos, pesoActual, registrarPeso, comidas, quitarAlimento, completados, toggleEjercicio, plan, extra, usadas, limite, enviarAFati]);
+  }, [listo, usuario, cargando, errorCarga, cargarTodo, iniciarSesion, registrar, recuperar, cerrarSesion, perfil, perfilCompleto, actualizarPerfil, guardarPerfil, calculo, mediciones, registrarPeso, rutina, estadisticas, toggleEjercicio, dia, analisisAyer, quitarAlimento, planes, plan, cambiarPlan, mensajes, cuota, enviarAFati]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

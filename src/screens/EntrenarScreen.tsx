@@ -1,26 +1,56 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { colors } from '@/theme';
-import { EstadoDia, SEMANA } from '@/data/mock';
+import { textoError } from '@/api/cliente';
+import type { EstadoDia } from '@/api/tipos';
 import { useStore } from '@/store';
-import { Icon } from '@/components/Icon';
-import { Boton, Pantalla, pendiente, Tarjeta, Titulo, Txt } from '@/components/ui';
+import { Icon, IconName } from '@/components/Icon';
+import { AvisoError, Boton, Cargando, Pantalla, pendiente, Tarjeta, Titulo, Txt } from '@/components/ui';
+
+const ICONOS: Record<string, IconName> = { caminar: 'caminar', entrenar: 'entrenar', estirar: 'estirar' };
 
 export default function EntrenarScreen() {
-  const { completados, toggleEjercicio, rutina: RUTINA_HOY } = useStore();
-  const hechos = SEMANA.filter((d) => d.estado === 'hecho').length;
-  const terminados = completados.length === RUTINA_HOY.ejercicios.length;
+  const { rutina, estadisticas, toggleEjercicio, errorCarga, recargar } = useStore();
+  const [marcando, setMarcando] = useState<string | null>(null);
+  const [error, setError] = useState<string>();
+
+  if (!rutina) {
+    if (errorCarga) {
+      return (
+        <Pantalla>
+          <Titulo>Entrenar</Titulo>
+          <AvisoError texto={errorCarga} onReintentar={recargar} />
+        </Pantalla>
+      );
+    }
+    return <Cargando texto="Armando tu rutina…" />;
+  }
+
+  const marcar = async (id: string) => {
+    setMarcando(id);
+    setError(undefined);
+    try {
+      await toggleEjercicio(id);
+    } catch (e) {
+      setError(textoError(e));
+    } finally {
+      setMarcando(null);
+    }
+  };
+
+  const completados = rutina.completados;
+  const total = rutina.ejercicios.length;
 
   return (
     <Pantalla>
       <View style={styles.filaEntre}>
         <Titulo>Entrenar</Titulo>
-        <Txt size={14} color={colors.mute}>{hechos} de {RUTINA_HOY.sesionesSemana} esta semana</Txt>
+        <Txt size={14} color={colors.mute}>{estadisticas.entrenosSemana} de {rutina.sesionesSemana} esta semana</Txt>
       </View>
 
       <View style={{ flexDirection: 'row', gap: 6 }}>
-        {SEMANA.map((d) => (
-          <View key={d.dia} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
+        {rutina.semana.map((d) => (
+          <View key={d.fecha} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
             <Txt w={d.estado === 'hoy' ? '700' : '400'} size={12} color={d.estado === 'hoy' ? colors.ink : colors.mute}>{d.dia}</Txt>
             <Dia estado={d.estado} />
           </View>
@@ -29,41 +59,55 @@ export default function EntrenarScreen() {
 
       <View style={styles.nota}>
         <Icon name="escudo" size={20} color={colors.primaryPale} />
-        <Txt size={14} color="#E9E3FF" style={{ flex: 1 }}>{RUTINA_HOY.nota}</Txt>
+        <Txt size={14} color="#E9E3FF" style={{ flex: 1 }}>{rutina.nota}</Txt>
       </View>
 
-      <Tarjeta style={{ gap: 4 }}>
-        <View style={{ gap: 4, paddingBottom: 10 }}>
-          <Txt w="700" size={20}>{RUTINA_HOY.nombre}</Txt>
-          <Txt size={14} color={colors.mute}>{RUTINA_HOY.minutos} min · {RUTINA_HOY.ejercicios.length} ejercicios · {RUTINA_HOY.equipo}</Txt>
-        </View>
-        {RUTINA_HOY.ejercicios.map((e) => {
-          const hecho = completados.includes(e.id);
-          return (
-            <Pressable
-              key={e.id}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: hecho }}
-              accessibilityLabel={`${e.nombre}, ${e.dosis}`}
-              onPress={() => toggleEjercicio(e.id)}
-              style={styles.ejercicio}
-            >
-              <View style={[styles.circulo, hecho && { backgroundColor: colors.ok }]}>
-                <Icon name={hecho ? 'check' : e.icono} size={22} color={hecho ? colors.okInk : colors.primaryLight} strokeWidth={hecho ? 3 : 2} />
-              </View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Txt w="600" style={hecho && { color: colors.mute, textDecorationLine: 'line-through' }}>{e.nombre}</Txt>
-                <Txt size={13} color={colors.mute}>{e.dosis}</Txt>
-              </View>
-            </Pressable>
-          );
-        })}
-      </Tarjeta>
+      {!!error && <AvisoError texto={error} />}
 
-      <Boton
-        label={terminados ? '¡Rutina completada!' : completados.length ? `Continuar (${completados.length} de ${RUTINA_HOY.ejercicios.length})` : 'Empezar rutina'}
-        onPress={() => pendiente('Modo entrenamiento')}
-      />
+      {rutina.esDiaDeEntreno ? (
+        <>
+          <Tarjeta style={{ gap: 4 }}>
+            <View style={{ gap: 4, paddingBottom: 10 }}>
+              <Txt w="700" size={20}>{rutina.nombre}</Txt>
+              <Txt size={14} color={colors.mute}>{rutina.minutos} min · {total} ejercicios · {rutina.equipo}</Txt>
+            </View>
+            {rutina.ejercicios.map((e) => {
+              const hecho = completados.includes(e.id);
+              return (
+                <Pressable
+                  key={e.id}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: hecho, busy: marcando === e.id }}
+                  accessibilityLabel={`${e.nombre}, ${e.dosis}`}
+                  disabled={marcando !== null}
+                  onPress={() => marcar(e.id)}
+                  style={styles.ejercicio}
+                >
+                  <View style={[styles.circulo, hecho && { backgroundColor: colors.ok }]}>
+                    <Icon name={hecho ? 'check' : (ICONOS[e.icono] ?? 'entrenar')} size={22} color={hecho ? colors.okInk : colors.primaryLight} strokeWidth={hecho ? 3 : 2} />
+                  </View>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Txt w="600" style={hecho && { color: colors.mute, textDecorationLine: 'line-through' }}>{e.nombre}</Txt>
+                    <Txt size={13} color={colors.mute}>{e.dosis}</Txt>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </Tarjeta>
+
+          <Boton
+            label={rutina.completada ? '¡Rutina completada!' : completados.length ? `Continuar (${completados.length} de ${total})` : 'Empezar rutina'}
+            onPress={() => pendiente('Modo entrenamiento')}
+          />
+        </>
+      ) : (
+        <Tarjeta style={{ gap: 6 }}>
+          <Txt w="700" size={20}>Hoy toca descansar</Txt>
+          <Txt size={14} lh={1.45} color={colors.mute}>
+            Tu siguiente sesión está marcada en la semana. Caminar un rato o estirarte también suma.
+          </Txt>
+        </Tarjeta>
+      )}
     </Pantalla>
   );
 }

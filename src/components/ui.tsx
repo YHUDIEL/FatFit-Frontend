@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  ActivityIndicator,
   Alert,
   Pressable,
   ScrollView,
@@ -57,28 +58,31 @@ type BotonProps = {
   variante?: 'primario' | 'secundario' | 'contorno';
   alto?: number;
   disabled?: boolean;
+  /** Muestra un indicador y evita dobles toques mientras se espera al servidor. */
+  cargando?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
-export function Boton({ label, onPress, variante = 'primario', alto = 54, disabled, style }: BotonProps) {
+export function Boton({ label, onPress, variante = 'primario', alto = 54, disabled: deshabilitado, cargando, style }: BotonProps) {
+  const disabled = deshabilitado || cargando;
   const fondo = variante === 'primario' ? colors.primary : variante === 'secundario' ? colors.surface : 'transparent';
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled: !!disabled }}
+      accessibilityState={{ disabled: !!disabled, busy: !!cargando }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
         styles.boton,
         { height: alto, backgroundColor: fondo },
         variante === 'contorno' && { borderWidth: 1, borderColor: colors.borderStrong },
-        disabled && { opacity: 0.5 },
+        deshabilitado && { opacity: 0.5 },
         pressed && { opacity: 0.85 },
         style,
       ]}
     >
-      <Txt w="600" size={17}>{label}</Txt>
+      {cargando ? <ActivityIndicator color={colors.ink} /> : <Txt w="600" size={17}>{label}</Txt>}
     </Pressable>
   );
 }
@@ -245,6 +249,31 @@ export function Opcion({ titulo, detalle, activa, multiple, disabled, onPress }:
   );
 }
 
+/** Aviso de error con opción de reintentar (sin conexión, servicio caído, etc.). */
+export function AvisoError({ texto, onReintentar }: { texto: string; onReintentar?: () => void }) {
+  return (
+    <View accessibilityRole="alert" style={styles.avisoError}>
+      <Icon name="info" size={20} color={colors.warn} />
+      <Txt size={14} lh={1.45} color={colors.text2} style={{ flex: 1 }}>{texto}</Txt>
+      {onReintentar && (
+        <Pressable accessibilityRole="button" onPress={onReintentar} style={{ minHeight: 44, justifyContent: 'center' }}>
+          <Txt w="600" size={14} color={colors.primaryLight}>Reintentar</Txt>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+/** Pantalla completa de espera. */
+export function Cargando({ texto = 'Cargando…' }: { texto?: string }) {
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: colors.bg }}>
+      <ActivityIndicator size="large" color={colors.primaryLight} />
+      <Txt size={14} color={colors.mute}>{texto}</Txt>
+    </View>
+  );
+}
+
 /** Para acciones cuya pantalla todavía no existe. */
 export function pendiente(que: string) {
   Alert.alert(que, 'Esta parte todavía no está construida; queda pendiente.');
@@ -265,6 +294,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.surface,
     backgroundColor: colors.surface,
+  },
+  avisoError: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: radius.md,
+    backgroundColor: colors.warnSoft,
   },
   casilla: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: '#636366', alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   opcion: {

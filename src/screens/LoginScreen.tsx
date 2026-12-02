@@ -3,8 +3,9 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { colors } from '@/theme';
 import { Simbolo } from '@/components/Logo';
+import { textoError } from '@/api/cliente';
 import { useStore } from '@/store';
-import { Boton, BotonIcono, Campo, Pantalla, Regresar, Titulo, Txt } from '@/components/ui';
+import { AvisoError, Boton, BotonIcono, Campo, Pantalla, Regresar, Titulo, Txt } from '@/components/ui';
 
 const CORREO_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -16,17 +17,24 @@ export default function LoginScreen() {
   const [contrasena, setContrasena] = useState('');
   const [verContrasena, setVerContrasena] = useState(false);
   const [errores, setErrores] = useState<Errores>({});
+  const [errorServidor, setErrorServidor] = useState<string>();
+  const [enviando, setEnviando] = useState(false);
 
-  const iniciarSesion = () => {
+  const iniciarSesion = async () => {
     const e: Errores = {};
     if (!CORREO_VALIDO.test(correo.trim())) e.correo = 'Escribe un correo válido.';
-    if (contrasena.length < 8) e.contrasena = 'La contraseña tiene al menos 8 caracteres.';
+    if (!contrasena) e.contrasena = 'Escribe tu contraseña.';
     setErrores(e);
-    // Sin backend todavía: cualquier dato válido entra con la usuaria de ejemplo.
-    // Con Supabase aquí irá supabase.auth.signInWithPassword().
-    if (!e.correo && !e.contrasena) {
-      entrar(correo.trim());
-      router.replace('/inicio');
+    setErrorServidor(undefined);
+    if (e.correo || e.contrasena) return;
+    setEnviando(true);
+    try {
+      await entrar(correo.trim(), contrasena);
+      router.replace('/');
+    } catch (err) {
+      setErrorServidor(textoError(err));
+    } finally {
+      setEnviando(false);
     }
   };
 
@@ -82,7 +90,8 @@ export default function LoginScreen() {
       </View>
 
       <View style={{ gap: 14 }}>
-        <Boton label="Iniciar sesión" onPress={iniciarSesion} />
+        {!!errorServidor && <AvisoError texto={errorServidor} />}
+        <Boton label="Iniciar sesión" onPress={iniciarSesion} cargando={enviando} />
         <View style={styles.fila}>
           <Txt size={14} color={colors.mute}>¿No tienes cuenta?</Txt>
           <Pressable accessibilityRole="link" onPress={() => router.replace('/registro')} style={styles.enlace}>

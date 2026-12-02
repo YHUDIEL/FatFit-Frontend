@@ -2,25 +2,28 @@ import React, { useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { colors, fonts } from '@/theme';
-import { PLANES } from '@/data/mock';
+import { textoError } from '@/api/cliente';
 import { iniciales, kcal, useStore } from '@/store';
 import { Icon, IconName } from '@/components/Icon';
 import { GraficaPeso } from '@/components/Graficas';
-import { Badge, Boton, BotonIcono, Chip, Pantalla, pendiente, ProBadge, Tarjeta, Titulo, Txt } from '@/components/ui';
+import { AvisoError, Badge, Boton, BotonIcono, Chip, Pantalla, pendiente, ProBadge, Tarjeta, Titulo, Txt } from '@/components/ui';
 
 const FILTROS = ['Peso', 'Calorías', 'Entrenos'];
+const NOMBRES_PLAN = { basico: 'Básico', fatiMax: 'Fati Max', pro: 'Pro' } as const;
 
 export default function PerfilScreen() {
-  const { perfil, estadisticas, calculo, pesos, pesoActual, registrarPeso, plan, cerrarSesion } = useStore();
+  const { usuario, estadisticas, calculo, pesos, pesoActual, registrarPeso, plan, planes, cerrarSesion } = useStore();
   const [filtro, setFiltro] = useState(0);
   const [capturando, setCapturando] = useState(false);
   const [nuevo, setNuevo] = useState('');
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState<string>();
   const cambio = Math.round((pesoActual - (pesos[0]?.kg ?? pesoActual)) * 10) / 10;
+  const nombre = usuario?.nombre ?? '';
 
-  /** Sin backend todavía: limpia la sesión local. Con Supabase aquí irá supabase.auth.signOut(). */
   const salir = () => {
-    const confirmar = () => {
-      cerrarSesion();
+    const confirmar = async () => {
+      await cerrarSesion();
       router.replace('/login');
     };
     if (Platform.OS === 'web') {
@@ -32,14 +35,24 @@ export default function PerfilScreen() {
       { text: 'Cerrar sesión', onPress: confirmar },
     ]);
   };
-  const nombrePlan = PLANES.find((p) => p.id === plan)!.nombre;
+  const nombrePlan = planes.find((p) => p.id === plan)?.nombre ?? NOMBRES_PLAN[plan];
 
-  const guardar = () => {
+  const guardar = async () => {
     const kg = Number(nuevo.replace(',', '.'));
-    if (kg >= 30 && kg <= 300) {
-      registrarPeso(Math.round(kg * 10) / 10);
+    if (!(kg >= 30 && kg <= 300)) {
+      setError('Escribe tu peso en kilos (por ejemplo, 79.4).');
+      return;
+    }
+    setGuardando(true);
+    setError(undefined);
+    try {
+      await registrarPeso(Math.round(kg * 10) / 10);
       setCapturando(false);
       setNuevo('');
+    } catch (e) {
+      setError(textoError(e));
+    } finally {
+      setGuardando(false);
     }
   };
 
@@ -55,10 +68,10 @@ export default function PerfilScreen() {
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
         <View style={styles.avatar}>
-          <Txt w="800" size={26} color={colors.primaryPale}>{iniciales(perfil.nombre)}</Txt>
+          <Txt w="800" size={26} color={colors.primaryPale}>{iniciales(nombre)}</Txt>
         </View>
         <View style={{ flex: 1, gap: 6 }}>
-          <Txt w="700" size={20}>{perfil.nombre || 'Tu perfil'}</Txt>
+          <Txt w="700" size={20}>{nombre || 'Tu perfil'}</Txt>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Badge label={`Plan ${nombrePlan}`} bg={colors.surface2} fg={colors.ink} />
             {plan !== 'pro' && (
@@ -71,8 +84,8 @@ export default function PerfilScreen() {
       </View>
 
       <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Stat etiqueta="IMC" valor={String(calculo.imc)} detalle={calculo.clasificacion} />
-        <Stat etiqueta="Meta diaria" valor={kcal(calculo.meta)} detalle="kcal" />
+        <Stat etiqueta="IMC" valor={calculo ? String(calculo.imc) : '—'} detalle={calculo?.clasificacion ?? ''} />
+        <Stat etiqueta="Meta diaria" valor={calculo ? kcal(calculo.meta) : '—'} detalle="kcal" />
         <Stat etiqueta="Entrenos" valor={String(estadisticas.entrenosTotales)} detalle="en total" />
       </View>
 
@@ -126,11 +139,12 @@ export default function PerfilScreen() {
             autoFocus
             style={styles.input}
           />
-          <Boton label="Guardar" alto={52} onPress={guardar} />
+          <Boton label="Guardar" alto={52} onPress={guardar} cargando={guardando} />
         </View>
       ) : (
         <Boton label="Registrar peso" alto={52} onPress={() => setCapturando(true)} />
       )}
+      {!!error && <AvisoError texto={error} />}
 
       <Boton label="Cerrar sesión" variante="contorno" alto={52} onPress={salir} style={{ marginTop: 8 }} />
     </Pantalla>

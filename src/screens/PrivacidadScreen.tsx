@@ -1,7 +1,7 @@
 import React from 'react';
 import { View } from 'react-native';
 import { colors } from '@/theme';
-import { VERSION_AVISO } from '@/data/mock';
+import { VERSION_AVISO } from '@/data/catalogos';
 import { Pantalla, Regresar, Tarjeta, Titulo, Txt } from '@/components/ui';
 
 /**
